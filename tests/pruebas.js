@@ -47,7 +47,7 @@ cerca(P.magnitudHB02(10000).M, (4 / 3) * 4 + 3.07, 1e-9, "HB02 10000 km²");
 
 // --- Selección de relaciones ---
 const tipos = P.magnitudes({ RA: 500 }, "SS", false).map(r => r.ref).sort();
-assert.deepStrictEqual(tipos, ["HB02", "L10", "WC94"]); ok++;
+assert.deepStrictEqual(tipos, ["HB02", "L10", "TMG17", "WC94"]); ok++;
 const inversa = P.magnitudes({ SRL: 30, MD: 2 }, "R", false);
 assert.strictEqual(inversa.length, 3); ok++; // WC94 SRL, L10 SRL (DS), WC94 MD
 assert.strictEqual(P.magnitudes({ SRL: 30 }, "ALL", false).length, 1); ok++;
@@ -85,5 +85,88 @@ assert.deepStrictEqual(r2.intervalos, [2200, 1700, 2700]); ok++;
 cerca(r2.desviacion, 500, 1e-9, "Desviación de intervalos");
 cerca(r2.ultimo, 1200, 0, "Evento más reciente");
 assert.strictEqual(P.recurrenciaPorEventos([1000]), null); ok++;
+
+
+// --- Thingbaijam et al. (2017): relación invertida ---
+// log RLD = −2.943 + 0.681·Mw (rumbo) → Mw = (log RLD + 2.943)/0.681
+cerca(P.magnitudTMG17("RLD", "SS", 100).M, (2 + 2.943) / 0.681, 1e-9, "TMG17 RLD SS 100 km");
+cerca(P.magnitudTMG17("RLD", "SS", 100).sigmaReg, 0.151 / 0.681, 1e-9, "TMG17 σ_M = σ/b");
+cerca(P.magnitudTMG17("RA", "R", 1000).M, (3 + 4.362) / 1.049, 1e-9, "TMG17 RA inversa");
+cerca(P.magnitudTMG17("RW", "SZ", 100).M, (2 + 0.880) / 0.366, 1e-9, "TMG17 RW subducción");
+// Ida y vuelta exacta (regresión ortogonal, invertible)
+const tm = P.parametrosDesdeM(7.0, "N").find(r => r.ref === "TMG17" && r.param === "RA");
+cerca(P.magnitudTMG17("RA", "N", tm.valor).M, 7.0, 1e-9, "TMG17 ida y vuelta");
+assert.strictEqual(P.magnitudTMG17("SRL", "SS", 50), null); ok++; // TMG17 no usa SRL
+assert.ok(P.magnitudTMG17("AD", "R", 1).avisos.some(a => a.includes("plano de falla"))); ok++;
+// Tohoku 2011 (Mw ~9.0), interfase, ruptura ~ 500 km × 200 km: dentro de ~2σ (σ_M ≈ 0.16)
+cerca(P.magnitudTMG17("RA", "SZ", 500 * 200).M, 9.0, 0.35, "Tohoku área");
+
+// --- Propagación de la incertidumbre de la entrada ---
+const pe = P.magnitudWC94("SRL", "SS", 50, 10);
+cerca(pe.sigmaEnt, 1.12 * 10 / (50 * Math.LN10), 1e-12, "σ de entrada");
+cerca(pe.sigma, Math.sqrt(0.28 * 0.28 + pe.sigmaEnt * pe.sigmaEnt), 1e-12, "σ total");
+const pl = P.magnitudL10("RA", "DS", 1000, 100);
+cerca(pl.sigma, 100 / (1000 * Math.LN10), 1e-12, "L10 σ solo de entrada");
+const pobj = P.magnitudes({ SRL: { v: 50, s: 10 } }, "SS", { usar: { WC94: true } });
+assert.strictEqual(pobj.length, 1); ok++;
+cerca(pobj[0].sigma, pe.sigma, 1e-12, "Entradas como {v, s}");
+
+// --- Momento con incertidumbre y ancho desde profundidad ---
+const mi = P.momentoConIncertidumbre({ L: 100, sL: 10, W: 20, sW: 0, D: 2, sD: 0.5, mu: 3e10, smu: 0 });
+const sl = Math.sqrt(Math.pow(0.1 / Math.LN10, 2) + Math.pow(0.25 / Math.LN10, 2));
+cerca(mi.sigmaLogM0, sl, 1e-12, "σ log M0");
+cerca(mi.sigmaMw, (2 / 3) * sl, 1e-12, "σ Mw");
+cerca(P.anchoDesdeProfundidad(0, 15, 30), 30, 1e-9, "Ancho = espesor / sen δ");
+assert.strictEqual(P.anchoDesdeProfundidad(10, 5, 30), null); ok++;
+
+// --- Función de error y normal ---
+cerca(P.erfc(0), 1, 2e-7, "erfc(0)");
+cerca(P.erfc(0.5), 0.479500122, 2e-7, "erfc(0.5)");
+cerca(P.erfc(1), 0.157299207, 2e-7, "erfc(1)");
+cerca(P.erfc(-1), 1.842700793, 2e-7, "erfc(−1)");
+cerca(P.phi(1.959964), 0.975, 1e-6, "Φ(1.96)");
+
+// --- BPT (Matthews et al., 2002) ---
+// La CDF analítica debe coincidir con la integral numérica de la densidad (Simpson).
+function integrar(f, a, b, n) {
+  const h = (b - a) / n; let s = f(a) + f(b);
+  for (let i = 1; i < n; i++) s += f(a + i * h) * (i % 2 ? 4 : 2);
+  return s * h / 3;
+}
+for (const [mu, al, t] of [[1000, 0.5, 800], [1000, 0.5, 2500], [300, 0.3, 350], [5000, 0.8, 1200]]) {
+  const num = integrar(x => P.bptPdf(x, mu, al), 1e-6, t, 20000);
+  cerca(P.bptCdf(t, mu, al), num, 2e-5, `BPT CDF μ=${mu} α=${al} t=${t}`);
+}
+cerca(integrar(x => x * P.bptPdf(x, 1000, 0.5), 1e-6, 20000, 200000), 1000, 1, "Media BPT = μ");
+// Recién ocurrido el evento (te = 0) la condicional es la incondicional.
+cerca(P.probabilidadBPT(1000, 0.5, 0, 100), P.bptCdf(100, 1000, 0.5), 1e-12, "BPT te = 0");
+// Condicional = (F(te+Δt) − F(te)) / (1 − F(te))
+const F = (x) => P.bptCdf(x, 1000, 0.5);
+cerca(P.probabilidadBPT(1000, 0.5, 900, 50), (F(950) - F(900)) / (1 - F(900)), 1e-12, "BPT condicional");
+// Al crecer te, la tasa de riesgo h = f/S tiende a 1/(2μα²) (≈ 1/(2μα²) + 3/(2t)).
+const hz = (x) => P.bptPdf(x, 1000, 0.5) / P.bptSupervivencia(x, 1000, 0.5);
+cerca(hz(40000), 1 / 500 + 3 / 80000, 5e-6, "BPT tasa de riesgo asintótica");
+cerca(P.probabilidadBPT(1000, 0.5, 20000, 50), 1 - Math.exp(-50 * hz(20025)), 1e-4, "BPT en la cola");
+// Muy lejos en la cola (S ≈ 0 numéricamente) se usa la tasa asintótica.
+cerca(P.probabilidadBPT(1000, 0.5, 1e6, 50), 1 - Math.exp(-50 * (1 / 500 + 3 / 2e6)), 1e-6, "BPT cola extrema");
+cerca(P.probabilidadPoisson(1000, 50), 1 - Math.exp(-0.05), 1e-15, "Poisson");
+assert.strictEqual(P.probabilidadBPT(1000, 0.5, 100, 0), null); ok++;
+
+// --- Monte Carlo ---
+const mc = P.tasaMonteCarlo({ tipo: "normal", media: 10, sigma: 0.5 }, { tipo: "fijo", valor: 5 }, { n: 50000, semilla: 7 });
+cerca(mc.media, 2, 0.01, "MC media de tasa (D normal, t fijo)");
+cerca(mc.desviacion, 0.1, 0.005, "MC σ de tasa");
+const mc2 = P.tasaMonteCarlo({ tipo: "normal", media: 10, sigma: 0.5 }, { tipo: "fijo", valor: 5 }, { n: 50000, semilla: 7 });
+assert.strictEqual(mc.mediana, mc2.mediana); ok++; // reproducible con la misma semilla
+const mcu = P.tasaMonteCarlo({ tipo: "fijo", valor: 1 }, { tipo: "uniforme", min: 1, max: 2 }, { n: 100000, semilla: 3 });
+cerca(mcu.media, Math.LN2, 0.005, "MC E[1/U(1,2)] = ln 2");
+const mcb = P.tasaMonteCarlo({ tipo: "fijo", valor: 1 }, { tipo: "fijo", valor: 1 }, { n: 100, distBuz: { tipo: "fijo", valor: 30 } });
+cerca(mcb.mediana, 2, 1e-12, "MC con buzamiento 30°");
+const rmc = P.recurrenciaMonteCarlo({ tipo: "fijo", valor: 2 }, { tipo: "fijo", valor: 1 }, { n: 10 });
+cerca(rmc.mediana, 2000, 1e-9, "MC recurrencia");
+assert.strictEqual(P.tasaMonteCarlo({ tipo: "uniforme", min: 3, max: 1 }, { tipo: "fijo", valor: 1 }), null); ok++;
+cerca(P.recurrenciaPorEventos([7800, 1200, 3400, 5100]).errorMedia, 500 / Math.sqrt(3), 1e-9, "Error de la media");
+const h = P.histograma(Float64Array.from([0, 0.5, 1, 1.5, 2]), 4, 0, 2);
+cerca(h.reduce((s, b) => s + b.densidad * (b.x1 - b.x0), 0), 1, 1e-12, "Histograma normalizado");
 
 console.log(`Todas las pruebas pasaron (${ok} comprobaciones).`);

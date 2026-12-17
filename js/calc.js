@@ -1,10 +1,15 @@
 /*
- * Calculadora paleosísmica: relaciones empíricas y cálculos.
+ * Calculadora paleosísmica: coeficientes publicados y cálculos.
  * Funciones puras, sin dependencias. Se usan en el navegador (window.Paleo)
  * y en Node (module.exports) para las pruebas.
  *
- * Todos los logaritmos son en base 10.
- * Tipos de falla: "SS" rumbo, "R" inversa, "N" normal, "ALL" todos los tipos.
+ * Convenciones
+ *   log = logaritmo en base 10.
+ *   Tipos de falla: "R" inversa, "N" normal, "SS" rumbo, "ALL" todos los tipos,
+ *                   "SZ" interfase de subducción.
+ *   Parámetros: SRL longitud de ruptura superficial (km), RLD longitud de ruptura
+ *               en el subsuelo (km), RW ancho de ruptura (km), RA área (km²),
+ *               MD desplazamiento máximo (m), AD desplazamiento promedio (m).
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
@@ -15,117 +20,55 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  // ---------------------------------------------------------------------------
+  var LN10 = Math.LN10;
+  function log10(x) { return Math.log(x) / LN10; }
+  function esPositivo(x) { return typeof x === "number" && isFinite(x) && x > 0; }
+  function esNumero(x) { return typeof x === "number" && isFinite(x); }
+
+  // ===========================================================================
   // Referencias
-  // ---------------------------------------------------------------------------
+  // ===========================================================================
   var REFS = {
     WC94: {
       corta: "Wells y Coppersmith (1994)",
-      completa:
-        "Wells, D. L., y Coppersmith, K. J. (1994). New empirical relationships among magnitude, rupture length, rupture width, rupture area, and surface displacement. Bulletin of the Seismological Society of America, 84(4), 974–1002.",
+      completa: "Wells, D. L., y Coppersmith, K. J. (1994). New empirical relationships among magnitude, rupture length, rupture width, rupture area, and surface displacement. Bulletin of the Seismological Society of America, 84(4), 974–1002.",
       doi: "https://doi.org/10.1785/BSSA0840040974"
     },
     L10: {
       corta: "Leonard (2010)",
-      completa:
-        "Leonard, M. (2010). Earthquake fault scaling: Self-consistent relating of rupture length, width, average displacement, and moment release. Bulletin of the Seismological Society of America, 100(5A), 1971–1988.",
+      completa: "Leonard, M. (2010). Earthquake fault scaling: Self-consistent relating of rupture length, width, average displacement, and moment release. Bulletin of the Seismological Society of America, 100(5A), 1971–1988.",
       doi: "https://doi.org/10.1785/0120090189"
     },
     HB02: {
       corta: "Hanks y Bakun (2002)",
-      completa:
-        "Hanks, T. C., y Bakun, W. H. (2002). A bilinear source-scaling model for M–log A observations of continental earthquakes. Bulletin of the Seismological Society of America, 92(5), 1841–1846.",
+      completa: "Hanks, T. C., y Bakun, W. H. (2002). A bilinear source-scaling model for M–log A observations of continental earthquakes. Bulletin of the Seismological Society of America, 92(5), 1841–1846.",
       doi: "https://doi.org/10.1785/0120010148"
     },
+    TMG17: {
+      corta: "Thingbaijam et al. (2017)",
+      completa: "Thingbaijam, K. K. S., Mai, P. M., y Goda, K. (2017). New empirical earthquake source-scaling laws. Bulletin of the Seismological Society of America, 107(5), 2225–2246.",
+      doi: "https://doi.org/10.1785/0120170017"
+    },
     HK79: {
-      corta: "Hanks y Kanamori (1979); IASPEI (2013)",
-      completa:
-        "Hanks, T. C., y Kanamori, H. (1979). A moment magnitude scale. Journal of Geophysical Research, 84(B5), 2348–2350. Forma estándar IASPEI (2013): Mw = (2/3)(log10 M0 − 9.1), con M0 en N·m.",
+      corta: "Hanks y Kanamori (1979)",
+      completa: "Hanks, T. C., y Kanamori, H. (1979). A moment magnitude scale. Journal of Geophysical Research, 84(B5), 2348–2350.",
       doi: "https://doi.org/10.1029/JB084iB05p02348"
+    },
+    MER02: {
+      corta: "Matthews et al. (2002)",
+      completa: "Matthews, M. V., Ellsworth, W. L., y Reasenberg, P. A. (2002). A Brownian model for recurrent earthquakes. Bulletin of the Seismological Society of America, 92(6), 2233–2250.",
+      doi: "https://doi.org/10.1785/0120010267"
+    },
+    E99: {
+      corta: "Ellsworth et al. (1999)",
+      completa: "Ellsworth, W. L., Matthews, M. V., Nadeau, R. M., Nishenko, S. P., Reasenberg, P. A., y Simpson, R. W. (1999). A physically-based earthquake recurrence model for estimation of long-term earthquake probabilities. U.S. Geological Survey Open-File Report 99-522.",
+      doi: "https://doi.org/10.3133/ofr99522"
+    },
+    ZF09: {
+      corta: "Zechar y Frankel (2009)",
+      completa: "Zechar, J. D., y Frankel, K. L. (2009). Incorporating and reporting uncertainties in fault slip rates. Journal of Geophysical Research: Solid Earth, 114.",
+      doi: "https://doi.org/10.1029/2009JB006325"
     }
-  };
-
-  // ---------------------------------------------------------------------------
-  // Wells y Coppersmith (1994), tablas 2A y 2B.
-  // M = a + b·log(X). s = desviación estándar de la regresión.
-  // rangoX = rango de los datos usados (km, km² o m). rangoM = rango de magnitud.
-  // noSig = la propia fuente indica que la regresión no es significativa al 95 %.
-  // ---------------------------------------------------------------------------
-  var WC94_M = {
-    SRL: { // longitud de ruptura superficial, km
-      SS:  { a: 5.16, b: 1.12, s: 0.28, n: 43, rangoX: [1.3, 432], rangoM: [5.6, 8.1] },
-      R:   { a: 5.00, b: 1.22, s: 0.28, n: 19, rangoX: [3.3, 85],  rangoM: [5.4, 7.4] },
-      N:   { a: 4.86, b: 1.32, s: 0.34, n: 15, rangoX: [2.5, 41],  rangoM: [5.2, 7.3] },
-      ALL: { a: 5.08, b: 1.16, s: 0.28, n: 77, rangoX: [1.3, 432], rangoM: [5.2, 8.1] }
-    },
-    RLD: { // longitud de ruptura en el subsuelo, km
-      SS:  { a: 4.33, b: 1.49, s: 0.24, n: 93,  rangoX: [1.5, 350], rangoM: [4.8, 8.1] },
-      R:   { a: 4.49, b: 1.49, s: 0.26, n: 50,  rangoX: [1.1, 80],  rangoM: [4.8, 7.6] },
-      N:   { a: 4.34, b: 1.54, s: 0.31, n: 24,  rangoX: [3.8, 63],  rangoM: [5.2, 7.3] },
-      ALL: { a: 4.38, b: 1.49, s: 0.26, n: 167, rangoX: [1.1, 350], rangoM: [4.8, 8.1] }
-    },
-    RW: { // ancho de ruptura buzamiento abajo, km
-      SS:  { a: 3.80, b: 2.59, s: 0.45, n: 87,  rangoX: null, rangoM: [4.8, 8.1] },
-      R:   { a: 4.37, b: 1.95, s: 0.32, n: 43,  rangoX: null, rangoM: [4.8, 7.6] },
-      N:   { a: 4.04, b: 2.11, s: 0.31, n: 23,  rangoX: null, rangoM: [5.2, 7.3] },
-      ALL: { a: 4.06, b: 2.25, s: 0.41, n: 153, rangoX: null, rangoM: [4.8, 8.1] }
-    },
-    RA: { // área de ruptura, km²
-      SS:  { a: 3.98, b: 1.02, s: 0.23, n: 83,  rangoX: [3, 5184],   rangoM: [4.8, 7.9] },
-      R:   { a: 4.33, b: 0.90, s: 0.25, n: 43,  rangoX: [2.2, 2400], rangoM: [4.8, 7.6] },
-      N:   { a: 3.93, b: 1.02, s: 0.25, n: 22,  rangoX: [19, 900],   rangoM: [5.2, 7.3] },
-      ALL: { a: 4.07, b: 0.98, s: 0.24, n: 148, rangoX: [2.2, 5184], rangoM: [4.8, 7.9] }
-    },
-    MD: { // desplazamiento máximo en superficie, m
-      SS:  { a: 6.81, b: 0.78, s: 0.29, n: 43, rangoX: [0.01, 14.6], rangoM: [5.6, 8.1] },
-      R:   { a: 6.52, b: 0.44, s: 0.52, n: 21, rangoX: [0.11, 6.5],  rangoM: [5.4, 7.4], noSig: true },
-      N:   { a: 6.61, b: 0.71, s: 0.34, n: 16, rangoX: [0.06, 6.1],  rangoM: [5.2, 7.3] },
-      ALL: { a: 6.69, b: 0.74, s: 0.40, n: 80, rangoX: [0.01, 14.6], rangoM: [5.2, 8.1] }
-    },
-    AD: { // desplazamiento promedio en superficie, m
-      SS:  { a: 7.04, b: 0.89, s: 0.28, n: 29, rangoX: [0.05, 8.0], rangoM: [5.6, 8.1] },
-      R:   { a: 6.64, b: 0.13, s: 0.50, n: 15, rangoX: [0.06, 1.5], rangoM: [5.8, 7.4], noSig: true },
-      N:   { a: 6.78, b: 0.65, s: 0.33, n: 12, rangoX: [0.08, 2.1], rangoM: [6.0, 7.3] },
-      ALL: { a: 6.93, b: 0.82, s: 0.39, n: 56, rangoX: [0.05, 8.0], rangoM: [5.6, 8.1] }
-    }
-  };
-
-  // Regresiones inversas de Wells y Coppersmith (1994): log(X) = a + b·M.
-  // s es la desviación estándar en unidades de log(X).
-  var WC94_X = {
-    SRL: {
-      SS: { a: -3.55, b: 0.74, s: 0.23 }, R: { a: -2.86, b: 0.63, s: 0.20 },
-      N: { a: -2.01, b: 0.50, s: 0.21 }, ALL: { a: -3.22, b: 0.69, s: 0.22 }
-    },
-    RLD: {
-      SS: { a: -2.57, b: 0.62, s: 0.15 }, R: { a: -2.42, b: 0.58, s: 0.16 },
-      N: { a: -1.88, b: 0.50, s: 0.17 }, ALL: { a: -2.44, b: 0.59, s: 0.16 }
-    },
-    RW: {
-      SS: { a: -0.76, b: 0.27, s: 0.14 }, R: { a: -1.61, b: 0.41, s: 0.15 },
-      N: { a: -1.14, b: 0.35, s: 0.12 }, ALL: { a: -1.01, b: 0.32, s: 0.15 }
-    },
-    RA: {
-      SS: { a: -3.42, b: 0.90, s: 0.22 }, R: { a: -3.99, b: 0.98, s: 0.26 },
-      N: { a: -2.87, b: 0.82, s: 0.22 }, ALL: { a: -3.49, b: 0.91, s: 0.24 }
-    },
-    MD: {
-      SS: { a: -7.03, b: 1.03, s: 0.34 }, R: { a: -1.84, b: 0.29, s: 0.42, noSig: true },
-      N: { a: -5.90, b: 0.89, s: 0.38 }, ALL: { a: -5.46, b: 0.82, s: 0.42 }
-    },
-    AD: {
-      SS: { a: -6.32, b: 0.90, s: 0.28 }, R: { a: -0.74, b: 0.08, s: 0.38, noSig: true },
-      N: { a: -4.45, b: 0.63, s: 0.33 }, ALL: { a: -4.80, b: 0.69, s: 0.36 }
-    }
-  };
-
-  // Leonard (2010), tabla 6: Mw = a·log(X) + b. La tabla no da desviación estándar.
-  // DS = deslizamiento según buzamiento (inversa y normal), SS = rumbo,
-  // SCR = región continental estable.
-  var L10 = {
-    RA:  { DS: { a: 1.0, b: 4.00 }, SS: { a: 1.0, b: 3.99 }, SCR: { a: 1.0, b: 4.19 } },
-    RLD: { DS: { a: 1.67, b: 4.24 }, SS: { a: 1.67, b: 4.17 }, SCR: { a: 1.67, b: 4.32 } },
-    SRL: { DS: { a: 1.52, b: 4.40 }, SS: { a: 1.52, b: 4.33 }, SCR: { a: 1.67, b: 4.32 } }
   };
 
   var NOMBRES = {
@@ -137,136 +80,320 @@
     AD: "Desplazamiento promedio"
   };
   var UNIDADES = { SRL: "km", RLD: "km", RW: "km", RA: "km²", MD: "m", AD: "m" };
-  var TIPOS = { SS: "rumbo", R: "inversa", N: "normal", ALL: "todos los tipos" };
+  var TIPOS = { R: "Inversa", N: "Normal", SS: "Rumbo", ALL: "Todos los tipos", SZ: "Interfase de subducción" };
+  var PARAMS = ["SRL", "RLD", "RW", "RA", "MD", "AD"];
 
-  function log10(x) { return Math.log(x) / Math.LN10; }
-  function esPositivo(x) { return typeof x === "number" && isFinite(x) && x > 0; }
+  // ===========================================================================
+  // Coeficientes
+  // ===========================================================================
 
-  // ---------------------------------------------------------------------------
+  // Wells y Coppersmith (1994), tablas 2A y 2B. M = a + b·log(X).
+  // s: desviación estándar; n: número de eventos; rangoX y rangoM: rango de datos.
+  // noSig: la fuente indica que la regresión no es significativa al 95 %.
+  var WC94_M = {
+    SRL: {
+      SS:  { a: 5.16, b: 1.12, s: 0.28, n: 43, rangoX: [1.3, 432], rangoM: [5.6, 8.1] },
+      R:   { a: 5.00, b: 1.22, s: 0.28, n: 19, rangoX: [3.3, 85],  rangoM: [5.4, 7.4] },
+      N:   { a: 4.86, b: 1.32, s: 0.34, n: 15, rangoX: [2.5, 41],  rangoM: [5.2, 7.3] },
+      ALL: { a: 5.08, b: 1.16, s: 0.28, n: 77, rangoX: [1.3, 432], rangoM: [5.2, 8.1] }
+    },
+    RLD: {
+      SS:  { a: 4.33, b: 1.49, s: 0.24, n: 93,  rangoX: [1.5, 350], rangoM: [4.8, 8.1] },
+      R:   { a: 4.49, b: 1.49, s: 0.26, n: 50,  rangoX: [1.1, 80],  rangoM: [4.8, 7.6] },
+      N:   { a: 4.34, b: 1.54, s: 0.31, n: 24,  rangoX: [3.8, 63],  rangoM: [5.2, 7.3] },
+      ALL: { a: 4.38, b: 1.49, s: 0.26, n: 167, rangoX: [1.1, 350], rangoM: [4.8, 8.1] }
+    },
+    RW: {
+      SS:  { a: 3.80, b: 2.59, s: 0.45, n: 87,  rangoX: null, rangoM: [4.8, 8.1] },
+      R:   { a: 4.37, b: 1.95, s: 0.32, n: 43,  rangoX: null, rangoM: [4.8, 7.6] },
+      N:   { a: 4.04, b: 2.11, s: 0.31, n: 23,  rangoX: null, rangoM: [5.2, 7.3] },
+      ALL: { a: 4.06, b: 2.25, s: 0.41, n: 153, rangoX: null, rangoM: [4.8, 8.1] }
+    },
+    RA: {
+      SS:  { a: 3.98, b: 1.02, s: 0.23, n: 83,  rangoX: [3, 5184],   rangoM: [4.8, 7.9] },
+      R:   { a: 4.33, b: 0.90, s: 0.25, n: 43,  rangoX: [2.2, 2400], rangoM: [4.8, 7.6] },
+      N:   { a: 3.93, b: 1.02, s: 0.25, n: 22,  rangoX: [19, 900],   rangoM: [5.2, 7.3] },
+      ALL: { a: 4.07, b: 0.98, s: 0.24, n: 148, rangoX: [2.2, 5184], rangoM: [4.8, 7.9] }
+    },
+    MD: {
+      SS:  { a: 6.81, b: 0.78, s: 0.29, n: 43, rangoX: [0.01, 14.6], rangoM: [5.6, 8.1] },
+      R:   { a: 6.52, b: 0.44, s: 0.52, n: 21, rangoX: [0.11, 6.5],  rangoM: [5.4, 7.4], noSig: true },
+      N:   { a: 6.61, b: 0.71, s: 0.34, n: 16, rangoX: [0.06, 6.1],  rangoM: [5.2, 7.3] },
+      ALL: { a: 6.69, b: 0.74, s: 0.40, n: 80, rangoX: [0.01, 14.6], rangoM: [5.2, 8.1] }
+    },
+    AD: {
+      SS:  { a: 7.04, b: 0.89, s: 0.28, n: 29, rangoX: [0.05, 8.0], rangoM: [5.6, 8.1] },
+      R:   { a: 6.64, b: 0.13, s: 0.50, n: 15, rangoX: [0.06, 1.5], rangoM: [5.8, 7.4], noSig: true },
+      N:   { a: 6.78, b: 0.65, s: 0.33, n: 12, rangoX: [0.08, 2.1], rangoM: [6.0, 7.3] },
+      ALL: { a: 6.93, b: 0.82, s: 0.39, n: 56, rangoX: [0.05, 8.0], rangoM: [5.6, 8.1] }
+    }
+  };
+
+  // Wells y Coppersmith (1994), regresiones inversas: log(X) = a + b·M.
+  var WC94_X = {
+    SRL: { SS: { a: -3.55, b: 0.74, s: 0.23 }, R: { a: -2.86, b: 0.63, s: 0.20 }, N: { a: -2.01, b: 0.50, s: 0.21 }, ALL: { a: -3.22, b: 0.69, s: 0.22 } },
+    RLD: { SS: { a: -2.57, b: 0.62, s: 0.15 }, R: { a: -2.42, b: 0.58, s: 0.16 }, N: { a: -1.88, b: 0.50, s: 0.17 }, ALL: { a: -2.44, b: 0.59, s: 0.16 } },
+    RW:  { SS: { a: -0.76, b: 0.27, s: 0.14 }, R: { a: -1.61, b: 0.41, s: 0.15 }, N: { a: -1.14, b: 0.35, s: 0.12 }, ALL: { a: -1.01, b: 0.32, s: 0.15 } },
+    RA:  { SS: { a: -3.42, b: 0.90, s: 0.22 }, R: { a: -3.99, b: 0.98, s: 0.26 }, N: { a: -2.87, b: 0.82, s: 0.22 }, ALL: { a: -3.49, b: 0.91, s: 0.24 } },
+    MD:  { SS: { a: -7.03, b: 1.03, s: 0.34 }, R: { a: -1.84, b: 0.29, s: 0.42, noSig: true }, N: { a: -5.90, b: 0.89, s: 0.38 }, ALL: { a: -5.46, b: 0.82, s: 0.42 } },
+    AD:  { SS: { a: -6.32, b: 0.90, s: 0.28 }, R: { a: -0.74, b: 0.08, s: 0.38, noSig: true }, N: { a: -4.45, b: 0.63, s: 0.33 }, ALL: { a: -4.80, b: 0.69, s: 0.36 } }
+  };
+
+  // Thingbaijam, Mai y Goda (2017), tablas 1 y 2: log(X) = a + b·Mw.
+  // Regresión ortogonal general (GOR): según los autores, las relaciones son
+  // invariantes al intercambiar variables, así que se pueden usar en ambos sentidos.
+  // L, W, A y D provienen de modelos de ruptura de falla finita (no de superficie).
+  // D = deslizamiento promedio sobre el plano de falla (m).
+  var TMG17 = {
+    R: {
+      rangoM: [5.59, 7.69],
+      RLD: { a: -2.693, b: 0.614, s: 0.083, rangoX: [4.9, 108.0] },
+      RW:  { a: -1.669, b: 0.435, s: 0.087, rangoX: [4.8, 45.0] },
+      RA:  { a: -4.362, b: 1.049, s: 0.121, rangoX: [23.5, 4860.0] },
+      AD:  { a: -3.156, b: 0.451, s: 0.149, rangoX: null }
+    },
+    SZ: {
+      rangoM: [6.68, 9.19],
+      RLD: { a: -2.412, b: 0.583, s: 0.107, rangoX: [29.2, 1420.0] },
+      RW:  { a: -0.880, b: 0.366, s: 0.099, rangoX: [29.2, 260.0] },
+      RA:  { a: -3.292, b: 0.949, s: 0.150, rangoX: [852.6, 318080.0] },
+      AD:  { a: -4.226, b: 0.552, s: 0.171, rangoX: null }
+    },
+    N: {
+      rangoM: [5.86, 8.39],
+      RLD: { a: -1.722, b: 0.485, s: 0.128, rangoX: [9.0, 262.5] },
+      RW:  { a: -0.829, b: 0.323, s: 0.128, rangoX: [6.0, 112.5] },
+      RA:  { a: -2.551, b: 0.808, s: 0.181, rangoX: [54.0, 29531.3] },
+      AD:  { a: -4.967, b: 0.693, s: 0.195, rangoX: null }
+    },
+    SS: {
+      rangoM: [5.38, 8.70],
+      RLD: { a: -2.943, b: 0.681, s: 0.151, rangoX: [6.0, 580.0] },
+      RW:  { a: -0.543, b: 0.261, s: 0.105, rangoX: [6.5, 50.0] },
+      RA:  { a: -3.486, b: 0.942, s: 0.184, rangoX: [39.0, 29000.0] },
+      AD:  { a: -4.032, b: 0.558, s: 0.227, rangoX: null }
+    }
+  };
+
+  // Leonard (2010), tabla 6: Mw = a·log(X) + b. Sin desviación estándar en la tabla.
+  var L10 = {
+    RA:  { DS: { a: 1.0, b: 4.00 }, SS: { a: 1.0, b: 3.99 }, SCR: { a: 1.0, b: 4.19 } },
+    RLD: { DS: { a: 1.67, b: 4.24 }, SS: { a: 1.67, b: 4.17 }, SCR: { a: 1.67, b: 4.32 } },
+    SRL: { DS: { a: 1.52, b: 4.40 }, SS: { a: 1.52, b: 4.33 }, SCR: { a: 1.67, b: 4.32 } }
+  };
+
+  // ===========================================================================
+  // Propagación de la incertidumbre de la entrada
+  // ===========================================================================
+  // Para M = a + k·log(X), con X ± σX (1σ), a primer orden:
+  //   σ_log X = σX / (X·ln10),  σ_M,entrada = |k|·σ_log X,
+  //   σ_M,total = sqrt(σ_regresión² + σ_M,entrada²).
+  function sigmaEntrada(k, valor, sValor) {
+    if (!esPositivo(sValor) || !esPositivo(valor)) return 0;
+    return Math.abs(k) * sValor / (valor * LN10);
+  }
+  function combinar(sReg, sEnt) {
+    if (sReg === null) return sEnt > 0 ? sEnt : null;
+    return Math.sqrt(sReg * sReg + sEnt * sEnt);
+  }
+
+  function fueraDeRango(rango, v) {
+    return !!rango && (v < rango[0] || v > rango[1]);
+  }
+  function txtRango(r, u) { return r[0] + "–" + r[1] + (u ? " " + u : ""); }
+
+  // ===========================================================================
   // Magnitud a partir de un parámetro de ruptura
-  // ---------------------------------------------------------------------------
+  // ===========================================================================
+  // Cada función devuelve un objeto:
+  //   { ref, param, tipo, M, sigmaReg, sigmaEnt, sigma, pendiente, ecuacion, avisos[] }
+  // pendiente = dM/dlog(X), usada para los gráficos y la propagación.
 
-  // Wells y Coppersmith (1994). Devuelve null si el valor no es válido.
-  function magnitudWC94(param, tipo, valor) {
+  function magnitudWC94(param, tipo, valor, sValor) {
     var c = WC94_M[param] && WC94_M[param][tipo];
     if (!c || !esPositivo(valor)) return null;
     var M = c.a + c.b * log10(valor);
+    var sEnt = sigmaEntrada(c.b, valor, sValor);
     var avisos = [];
     if (c.noSig) avisos.push("La fuente indica que esta regresión no es significativa al 95 %.");
-    if (c.rangoX && (valor < c.rangoX[0] || valor > c.rangoX[1])) {
-      avisos.push("Valor fuera del rango de datos de la regresión (" + c.rangoX[0] + "–" + c.rangoX[1] + " " + UNIDADES[param] + ").");
-    }
+    if (fueraDeRango(c.rangoX, valor)) avisos.push("Valor fuera del rango de datos de la regresión (" + txtRango(c.rangoX, UNIDADES[param]) + ").");
+    if (fueraDeRango(c.rangoM, M)) avisos.push("M fuera del rango de magnitudes de la regresión (" + txtRango(c.rangoM) + ").");
     return {
-      ref: "WC94", param: param, tipo: tipo, M: M, sigma: c.s, n: c.n,
-      ecuacion: "M = " + c.a.toFixed(2) + " + " + c.b.toFixed(2) + "·log(" + param + ")",
+      ref: "WC94", param: param, tipo: tipo, M: M,
+      sigmaReg: c.s, sigmaEnt: sEnt, sigma: combinar(c.s, sEnt), n: c.n,
+      a: c.a, pendiente: c.b, rangoX: c.rangoX, rangoM: c.rangoM, noSig: !!c.noSig,
+      ecuacion: "M = " + c.a.toFixed(2) + " + " + c.b.toFixed(2) + "·log " + param,
       avisos: avisos
     };
   }
 
-  // Leonard (2010). clase: "DS", "SS" o "SCR".
-  function magnitudL10(param, clase, valor) {
+  function magnitudL10(param, clase, valor, sValor) {
     var c = L10[param] && L10[param][clase];
     if (!c || !esPositivo(valor)) return null;
     var M = c.a * log10(valor) + c.b;
-    var avisos = ["La tabla 6 de la fuente no reporta desviación estándar."];
-    if (clase === "SS" && (param === "RLD" || param === "SRL") && (valor < 3.4 || valor > 45)) {
-      avisos.push("Para rumbo, la relación con la longitud se planteó para unos 3.4–45 km; fuera de ese rango la fuente propone otro régimen de escalamiento.");
+    var sEnt = sigmaEntrada(c.a, valor, sValor);
+    var avisos = ["La tabla 6 de la fuente no reporta desviación estándar; σ solo refleja la entrada."];
+    var rango = null;
+    if (clase === "SS" && (param === "RLD" || param === "SRL")) {
+      rango = [3.4, 45];
+      if (fueraDeRango(rango, valor)) avisos.push("Para rumbo, la relación con la longitud se planteó para unos 3.4–45 km; por encima, la fuente propone otro régimen de escalamiento.");
     }
     if (clase === "DS" && (param === "RLD" || param === "SRL") && valor < 5.5) {
       avisos.push("Para fallas según buzamiento, la relación con la longitud aplica a rupturas de más de unos 5.5 km.");
     }
-    if (clase === "SCR" && param === "SRL") {
-      avisos.push("Para SCR la fuente asume SRL ≈ RLD y prefiere las relaciones basadas en M0.");
-    }
+    if (clase === "SCR" && param === "SRL") avisos.push("Para SCR la fuente asume SRL ≈ RLD y prefiere las relaciones basadas en M0.");
     return {
-      ref: "L10", param: param, tipo: clase, M: M, sigma: null,
-      ecuacion: "Mw = " + c.a.toFixed(2) + "·log(" + param + ") + " + c.b.toFixed(2),
+      ref: "L10", param: param, tipo: clase, M: M,
+      sigmaReg: null, sigmaEnt: sEnt, sigma: combinar(null, sEnt),
+      a: c.b, pendiente: c.a, rangoX: rango, rangoM: null,
+      ecuacion: "Mw = " + c.a.toFixed(2) + "·log " + param + " + " + c.b.toFixed(2),
       avisos: avisos
     };
   }
 
-  // Hanks y Bakun (2002), modelo bilineal para sismos continentales de rumbo.
-  function magnitudHB02(area) {
+  function magnitudHB02(area, sArea) {
     if (!esPositivo(area)) return null;
-    var M, ec, err;
-    if (area <= 537) { M = log10(area) + 3.98; ec = "M = log(A) + 3.98"; err = 0.03; }
-    else { M = (4 / 3) * log10(area) + 3.07; ec = "M = (4/3)·log(A) + 3.07"; err = 0.04; }
+    var M, ec, err, k;
+    if (area <= 537) { k = 1; M = log10(area) + 3.98; ec = "M = log A + 3.98"; err = 0.03; }
+    else { k = 4 / 3; M = (4 / 3) * log10(area) + 3.07; ec = "M = (4/3)·log A + 3.07"; err = 0.04; }
+    var sEnt = sigmaEntrada(k, area, sArea);
     return {
-      ref: "HB02", param: "RA", tipo: "SS", M: M, sigma: null,
+      ref: "HB02", param: "RA", tipo: "SS", M: M,
+      sigmaReg: null, sigmaEnt: sEnt, sigma: combinar(null, sEnt),
+      a: M - k * log10(area), pendiente: k, rangoX: null, rangoM: null, bilineal: true,
       ecuacion: ec,
       avisos: ["La fuente reporta solo el error del intercepto (±" + err.toFixed(2) + "), no la dispersión de los datos."]
     };
   }
 
-  // Calcula todas las magnitudes aplicables.
-  // entradas: { SRL, RLD, RW, RA, MD, AD } (cualquiera puede faltar)
-  // tipo: SS | R | N | ALL ; scr: booleano (región continental estable)
-  function magnitudes(entradas, tipo, scr) {
-    var res = [];
-    var params = ["SRL", "RLD", "RW", "RA", "MD", "AD"];
+  // Thingbaijam et al. (2017) invertida: Mw = (log X − a)/b; σ_M = σ/b.
+  function magnitudTMG17(param, tipo, valor, sValor) {
+    var cat = TMG17[tipo];
+    var c = cat && cat[param];
+    if (!c || !esPositivo(valor)) return null;
+    var M = (log10(valor) - c.a) / c.b;
+    var sReg = c.s / c.b;
+    var k = 1 / c.b;
+    var sEnt = sigmaEntrada(k, valor, sValor);
+    var avisos = [];
+    if (fueraDeRango(c.rangoX, valor)) avisos.push("Valor fuera del rango de datos de la regresión (" + txtRango(c.rangoX, UNIDADES[param]) + ").");
+    if (fueraDeRango(cat.rangoM, M)) avisos.push("Mw fuera del rango de la regresión (" + txtRango(cat.rangoM) + ").");
+    if (param === "AD") avisos.push("D de esta relación es el deslizamiento promedio sobre el plano de falla (modelos de falla finita), no el desplazamiento medido en superficie.");
+    else avisos.push("Dimensiones de modelos de falla finita, comparables a la ruptura en el subsuelo.");
+    return {
+      ref: "TMG17", param: param, tipo: tipo, M: M,
+      sigmaReg: sReg, sigmaEnt: sEnt, sigma: combinar(sReg, sEnt),
+      a: -c.a / c.b, pendiente: k, rangoX: c.rangoX, rangoM: cat.rangoM,
+      ecuacion: "log " + param + " = " + c.a.toFixed(3) + " + " + c.b.toFixed(3) + "·Mw (invertida)",
+      avisos: avisos
+    };
+  }
+
+  // Todas las magnitudes aplicables.
+  // entradas: { SRL: {v, s}, RLD: {v, s}, ... } o { SRL: número, ... }
+  // opciones: { scr: bool, usar: { WC94, L10, HB02, TMG17 } } (o un booleano = scr)
+  function magnitudes(entradas, tipo, opciones) {
+    if (typeof opciones === "boolean") opciones = { scr: opciones };
+    opciones = opciones || {};
+    var usar = opciones.usar || { WC94: true, L10: true, HB02: true, TMG17: true };
+    var scr = !!opciones.scr;
     var claseL10 = scr ? "SCR" : (tipo === "SS" ? "SS" : (tipo === "R" || tipo === "N" ? "DS" : null));
-    params.forEach(function (p) {
-      var v = entradas[p];
-      if (!esPositivo(v)) return;
-      var r = magnitudWC94(p, tipo, v);
-      if (r) res.push(r);
-      if (claseL10 && L10[p]) {
-        var l = magnitudL10(p, claseL10, v);
-        if (l) res.push(l);
-      }
-      if (p === "RA" && tipo === "SS" && !scr) {
-        var h = magnitudHB02(v);
-        if (h) res.push(h);
-      }
-    });
-    return res;
-  }
-
-  // ---------------------------------------------------------------------------
-  // Parámetros esperados a partir de M (regresiones inversas de WC94)
-  // ---------------------------------------------------------------------------
-  function parametrosDesdeM(M, tipo) {
-    if (typeof M !== "number" || !isFinite(M)) return [];
     var res = [];
-    Object.keys(WC94_X).forEach(function (p) {
-      var c = WC94_X[p][tipo];
-      if (!c) return;
-      var lg = c.a + c.b * M;
-      res.push({
-        param: p,
-        valor: Math.pow(10, lg),
-        menos1s: Math.pow(10, lg - c.s),
-        mas1s: Math.pow(10, lg + c.s),
-        sigmaLog: c.s,
-        ecuacion: "log(" + p + ") = " + c.a.toFixed(2) + " + " + c.b.toFixed(2) + "·M",
-        noSig: !!c.noSig
-      });
+    PARAMS.forEach(function (p) {
+      var e = entradas[p];
+      var v = (e && typeof e === "object") ? e.v : e;
+      var s = (e && typeof e === "object") ? e.s : NaN;
+      if (!esPositivo(v)) return;
+      var r;
+      if (usar.WC94 && (r = magnitudWC94(p, tipo, v, s))) res.push(r);
+      if (usar.L10 && claseL10 && L10[p] && (r = magnitudL10(p, claseL10, v, s))) res.push(r);
+      if (usar.HB02 && p === "RA" && tipo === "SS" && !scr && (r = magnitudHB02(v, s))) res.push(r);
+      if (usar.TMG17 && (r = magnitudTMG17(p, tipo, v, s))) res.push(r);
     });
     return res;
   }
 
-  // ---------------------------------------------------------------------------
+  // Curva M(X) de una relación, para graficar. Devuelve puntos [[x, M], ...].
+  function curva(ref, param, tipo, xMin, xMax, n) {
+    n = n || 60;
+    var pts = [];
+    for (var i = 0; i <= n; i++) {
+      var x = Math.pow(10, log10(xMin) + (log10(xMax) - log10(xMin)) * i / n);
+      var r = ref === "WC94" ? magnitudWC94(param, tipo, x)
+        : ref === "L10" ? magnitudL10(param, tipo, x)
+        : ref === "HB02" ? magnitudHB02(x)
+        : magnitudTMG17(param, tipo, x);
+      if (r) pts.push([x, r.M]);
+    }
+    return pts;
+  }
+
+  // ===========================================================================
+  // Parámetros esperados a partir de M
+  // ===========================================================================
+  function parametrosDesdeM(M, tipo) {
+    if (!esNumero(M)) return [];
+    var res = [];
+    function agregar(ref, p, c, rangoM) {
+      var lg = c.a + c.b * M;
+      var dec = ref === "TMG17" ? 3 : 2;
+      res.push({
+        ref: ref, param: p,
+        valor: Math.pow(10, lg),
+        menos1s: Math.pow(10, lg - c.s), mas1s: Math.pow(10, lg + c.s),
+        sigmaLog: c.s,
+        ecuacion: "log " + p + " = " + c.a.toFixed(dec) + " + " + c.b.toFixed(dec) + "·M",
+        noSig: !!c.noSig,
+        fuera: rangoM ? fueraDeRango(rangoM, M) : false
+      });
+    }
+    PARAMS.forEach(function (p) {
+      var c = WC94_X[p] && WC94_X[p][tipo];
+      if (c) agregar("WC94", p, c, WC94_M[p][tipo].rangoM);
+      var t = TMG17[tipo] && TMG17[tipo][p];
+      if (t) agregar("TMG17", p, t, TMG17[tipo].rangoM);
+    });
+    return res;
+  }
+
+  // ===========================================================================
   // Momento sísmico
-  // ---------------------------------------------------------------------------
-  // M0 = μ·A·D (N·m). largo y ancho en km, desplazamiento en m, mu en Pa.
+  // ===========================================================================
+  // M0 = μ·A·D (N·m); largo y ancho en km, D en m, μ en Pa.
   function momentoSismico(largoKm, anchoKm, despM, mu) {
     if (![largoKm, anchoKm, despM, mu].every(esPositivo)) return null;
     return mu * (largoKm * 1000) * (anchoKm * 1000) * despM;
   }
-  // Mw = (2/3)(log10 M0 − 9.1), M0 en N·m (forma IASPEI de Hanks y Kanamori, 1979).
+  // Forma estándar IASPEI de Hanks y Kanamori (1979): Mw = (2/3)(log M0 − 9.1), M0 en N·m.
   function mwDesdeM0(m0) {
     if (!esPositivo(m0)) return null;
     return (2 / 3) * (log10(m0) - 9.1);
   }
   function m0DesdeMw(mw) {
-    if (typeof mw !== "number" || !isFinite(mw)) return null;
+    if (!esNumero(mw)) return null;
     return Math.pow(10, 1.5 * mw + 9.1);
   }
+  // Incertidumbre de Mw por propagación lineal en log: σ_logM0² = Σ (σi/(xi·ln10))².
+  function momentoConIncertidumbre(e) {
+    var m0 = momentoSismico(e.L, e.W, e.D, e.mu);
+    if (m0 === null) return null;
+    var s2 = 0;
+    [["L", "sL"], ["W", "sW"], ["D", "sD"], ["mu", "smu"]].forEach(function (k) {
+      if (esPositivo(e[k[1]])) { var r = e[k[1]] / (e[k[0]] * LN10); s2 += r * r; }
+    });
+    var sLog = Math.sqrt(s2);
+    return { m0: m0, mw: mwDesdeM0(m0), sigmaLogM0: sLog, sigmaMw: (2 / 3) * sLog };
+  }
+  // Ancho de ruptura a partir del espesor sismogénico y el buzamiento.
+  function anchoDesdeProfundidad(zTope, zBase, buzGrados) {
+    if (!esNumero(zTope) || zTope < 0 || !esPositivo(zBase) || zBase <= zTope || !esPositivo(buzGrados) || buzGrados > 90) return null;
+    return (zBase - zTope) / Math.sin(buzGrados * Math.PI / 180);
+  }
 
-  // ---------------------------------------------------------------------------
-  // Desplazamiento neto a partir de la separación vertical
-  // ---------------------------------------------------------------------------
-  // Para falla de deslizamiento puro según buzamiento.
+  // ===========================================================================
+  // Geometría del desplazamiento
+  // ===========================================================================
+  // Falla de deslizamiento puro según buzamiento: neto = Sv/sen δ, horizontal = Sv/tan δ.
   function netoDesdeVertical(sepVertical, buzamientoGrados) {
     if (!esPositivo(sepVertical) || !esPositivo(buzamientoGrados) || buzamientoGrados > 90) return null;
     var rad = buzamientoGrados * Math.PI / 180;
@@ -276,42 +403,154 @@
     };
   }
 
-  // ---------------------------------------------------------------------------
-  // Tasa de deslizamiento y recurrencia
-  // ---------------------------------------------------------------------------
-  // Error relativo combinado de un cociente (propagación lineal, errores independientes).
+  // ===========================================================================
+  // Números aleatorios y estadística (Monte Carlo reproducible)
+  // ===========================================================================
+  function generador(semilla) { // mulberry32
+    var a = (semilla >>> 0) || 1;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function normalEstandar(rnd) { // Box-Muller
+    var u = 0;
+    while (u === 0) u = rnd();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd());
+  }
+  // Distribución: { tipo: "normal", media, sigma } | { tipo: "uniforme", min, max } | { tipo: "fijo", valor }
+  // Las normales se truncan en > 0 (desplazamientos, edades y tasas son positivos).
+  function muestreador(dist, rnd) {
+    if (dist.tipo === "uniforme") {
+      return function () { return dist.min + (dist.max - dist.min) * rnd(); };
+    }
+    if (dist.tipo === "normal" && esPositivo(dist.sigma)) {
+      return function () {
+        for (var k = 0; k < 1000; k++) {
+          var x = dist.media + dist.sigma * normalEstandar(rnd);
+          if (x > 0) return x;
+        }
+        return NaN;
+      };
+    }
+    var v = dist.tipo === "fijo" ? dist.valor : dist.media;
+    return function () { return v; };
+  }
+  function validarDist(d) {
+    if (!d) return false;
+    if (d.tipo === "uniforme") return esNumero(d.min) && esNumero(d.max) && d.max > d.min && d.min >= 0;
+    if (d.tipo === "normal") return esPositivo(d.media) && (!esNumero(d.sigma) || d.sigma >= 0);
+    if (d.tipo === "fijo") return esPositivo(d.valor);
+    return false;
+  }
+  function percentil(ordenado, p) {
+    var n = ordenado.length;
+    if (!n) return NaN;
+    var h = (n - 1) * p, i = Math.floor(h);
+    return i + 1 < n ? ordenado[i] + (h - i) * (ordenado[i + 1] - ordenado[i]) : ordenado[i];
+  }
+  function resumen(muestras) {
+    var arr = Float64Array.from(muestras.filter(function (x) { return isFinite(x); }));
+    arr.sort();
+    var n = arr.length, suma = 0, suma2 = 0;
+    for (var i = 0; i < n; i++) { suma += arr[i]; suma2 += arr[i] * arr[i]; }
+    var media = suma / n;
+    return {
+      n: n, media: media,
+      desviacion: Math.sqrt(Math.max(0, suma2 / n - media * media)),
+      mediana: percentil(arr, 0.5),
+      p025: percentil(arr, 0.025), p16: percentil(arr, 0.16),
+      p84: percentil(arr, 0.84), p975: percentil(arr, 0.975),
+      ordenado: arr
+    };
+  }
+  function histograma(ordenado, nClases, xMin, xMax) {
+    var n = ordenado.length;
+    if (!n) return [];
+    xMin = esNumero(xMin) ? xMin : ordenado[0];
+    xMax = esNumero(xMax) ? xMax : ordenado[n - 1];
+    if (xMax <= xMin) xMax = xMin + 1;
+    var ancho = (xMax - xMin) / nClases, c = new Array(nClases).fill(0);
+    for (var i = 0; i < n; i++) {
+      var k = Math.floor((ordenado[i] - xMin) / ancho);
+      if (k >= 0 && k < nClases) c[k]++;
+      else if (ordenado[i] === xMax) c[nClases - 1]++;
+    }
+    return c.map(function (cnt, k) { return { x0: xMin + k * ancho, x1: xMin + (k + 1) * ancho, densidad: cnt / (n * ancho) }; });
+  }
+
+  // ===========================================================================
+  // Tasa de deslizamiento
+  // ===========================================================================
+  // Error de un cociente a primer orden (errores independientes).
   function errorCociente(q, x, sx, y, sy) {
     var rx = esPositivo(sx) ? sx / x : 0;
     var ry = esPositivo(sy) ? sy / y : 0;
     return Math.abs(q) * Math.sqrt(rx * rx + ry * ry);
   }
-
-  // Tasa = desplazamiento (m) / edad (ka) → mm/a (1 m/ka = 1 mm/a).
+  // Tasa = desplazamiento (m) / edad (ka) → mm/a (1 m/ka = 1 mm/a). Primer orden.
   function tasaDeslizamiento(despM, sDesp, edadKa, sEdad) {
     if (!esPositivo(despM) || !esPositivo(edadKa)) return null;
     var t = despM / edadKa;
-    var st = errorCociente(t, despM, sDesp, edadKa, sEdad);
-    // Rango extremo: mínimo desplazamiento / máxima edad, y al revés.
-    var dMin = despM - (esPositivo(sDesp) ? sDesp : 0);
-    var dMax = despM + (esPositivo(sDesp) ? sDesp : 0);
-    var eMin = edadKa - (esPositivo(sEdad) ? sEdad : 0);
-    var eMax = edadKa + (esPositivo(sEdad) ? sEdad : 0);
+    var sD = esPositivo(sDesp) ? sDesp : 0, sE = esPositivo(sEdad) ? sEdad : 0;
     return {
       tasa: t,
-      sigma: st,
-      minimo: dMin > 0 ? dMin / eMax : 0,
-      maximo: eMin > 0 ? dMax / eMin : Infinity
+      sigma: errorCociente(t, despM, sDesp, edadKa, sEdad),
+      minimo: despM - sD > 0 ? (despM - sD) / (edadKa + sE) : 0,
+      maximo: edadKa - sE > 0 ? (despM + sD) / (edadKa - sE) : Infinity
     };
   }
+  // Monte Carlo: tasa = D/t, y D = Sv/sen δ si se da la distribución del buzamiento.
+  // distD en m, distEdad en ka, opciones.distBuz en grados (opcional).
+  function tasaMonteCarlo(distD, distEdad, opciones) {
+    opciones = opciones || {};
+    if (!validarDist(distD) || !validarDist(distEdad)) return null;
+    var n = opciones.n || 100000;
+    var rnd = generador(opciones.semilla || 12345);
+    var sD = muestreador(distD, rnd), sE = muestreador(distEdad, rnd);
+    var conBuz = opciones.distBuz && validarDist(opciones.distBuz);
+    var sB = conBuz ? muestreador(opciones.distBuz, rnd) : null;
+    var tasas = new Array(n), netos = conBuz ? new Array(n) : null;
+    for (var i = 0; i < n; i++) {
+      var d = sD(), e = sE();
+      if (sB) {
+        var b = sB();
+        if (!(b > 0 && b <= 90)) { tasas[i] = NaN; netos[i] = NaN; continue; }
+        d = d / Math.sin(b * Math.PI / 180);
+        netos[i] = d;
+      }
+      tasas[i] = d / e;
+    }
+    var r = resumen(tasas);
+    r.descartadas = n - r.n;
+    if (netos) r.neto = resumen(netos);
+    return r;
+  }
 
-  // Intervalo de recurrencia = desplazamiento por evento (m) / tasa (mm/a) → años.
+  // ===========================================================================
+  // Recurrencia
+  // ===========================================================================
+  // Intervalo = desplazamiento por evento (m) / tasa (mm/a) → años. Primer orden.
   function recurrenciaPorTasa(despEventoM, sDesp, tasaMmA, sTasa) {
     if (!esPositivo(despEventoM) || !esPositivo(tasaMmA)) return null;
     var ri = (despEventoM * 1000) / tasaMmA;
     return { intervalo: ri, sigma: errorCociente(ri, despEventoM, sDesp, tasaMmA, sTasa) };
   }
-
-  // Intervalo medio a partir de n eventos datados (edades en años antes del presente).
+  function recurrenciaMonteCarlo(distD, distTasa, opciones) {
+    opciones = opciones || {};
+    if (!validarDist(distD) || !validarDist(distTasa)) return null;
+    var n = opciones.n || 100000;
+    var rnd = generador(opciones.semilla || 54321);
+    var sD = muestreador(distD, rnd), sT = muestreador(distTasa, rnd);
+    var m = new Array(n);
+    for (var i = 0; i < n; i++) m[i] = sD() * 1000 / sT();
+    return resumen(m);
+  }
+  // Intervalo medio a partir de n eventos datados (años antes del presente).
+  // μ = (t_más antiguo − t_más reciente)/(n − 1); error estándar de la media = s/√(n−1).
   function recurrenciaPorEventos(edades) {
     var e = (edades || []).filter(esPositivo).slice().sort(function (a, b) { return a - b; });
     if (e.length < 2) return null;
@@ -324,23 +563,85 @@
       sd = Math.sqrt(suma / (intervalos.length - 1));
     }
     return {
-      media: media,
-      desviacion: sd,
-      cov: sd !== null ? sd / media : null, // coeficiente de variación (aperiodicidad)
-      intervalos: intervalos,
-      ultimo: e[0]
+      media: media, desviacion: sd,
+      errorMedia: sd !== null ? sd / Math.sqrt(intervalos.length) : null,
+      cov: sd !== null ? sd / media : null,
+      intervalos: intervalos, ultimo: e[0], n: e.length
     };
   }
 
+  // ===========================================================================
+  // Probabilidad condicional de ocurrencia
+  // ===========================================================================
+  // erfc en forma logarítmica (aproximación de Chebyshev de Numerical Recipes,
+  // error relativo < 1.2e-7), útil para colas lejanas sin desbordamiento.
+  function logErfc(z) { // z >= 0
+    var t = 1 / (1 + 0.5 * z);
+    return Math.log(t) - z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+      t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 +
+      t * (-0.82215223 + t * 0.17087277))))))));
+  }
+  function erfc(z) {
+    return z >= 0 ? Math.exp(logErfc(z)) : 2 - Math.exp(logErfc(-z));
+  }
+  function phi(x) { return 0.5 * erfc(-x / Math.SQRT2); }     // Φ(x)
+  function logPhiNeg(x) { return Math.log(0.5) + logErfc(x / Math.SQRT2); } // log Φ(−x), x ≥ 0
+
+  // Brownian Passage Time (Matthews et al., 2002): μ = intervalo medio, α = aperiodicidad.
+  //   f(t) = sqrt(μ / (2π α² t³)) · exp(−(t − μ)² / (2 μ α² t))
+  //   F(t) = Φ(u1) + exp(2/α²) · Φ(−u2),
+  //   u1 = (√(t/μ) − √(μ/t))/α,  u2 = (√(t/μ) + √(μ/t))/α
+  function bptPdf(t, mu, alfa) {
+    if (!(t > 0) || !esPositivo(mu) || !esPositivo(alfa)) return 0;
+    return Math.sqrt(mu / (2 * Math.PI * alfa * alfa * t * t * t)) *
+      Math.exp(-((t - mu) * (t - mu)) / (2 * mu * alfa * alfa * t));
+  }
+  function bptCdf(t, mu, alfa) {
+    return 1 - bptSupervivencia(t, mu, alfa);
+  }
+  // Supervivencia S(t) = 1 − F(t) = Φ(−u1) − exp(2/α²)·Φ(−u2), sin cancelación para t grandes.
+  function bptSupervivencia(t, mu, alfa) {
+    if (!(t > 0)) return 1;
+    var r = Math.sqrt(t / mu), q = Math.sqrt(mu / t);
+    var u1 = (r - q) / alfa, u2 = (r + q) / alfa;
+    var s1 = u1 >= 0 ? Math.exp(logPhiNeg(u1)) : 1 - Math.exp(logPhiNeg(-u1));
+    var s2 = Math.exp(2 / (alfa * alfa) + logPhiNeg(u2));
+    return Math.min(1, Math.max(0, s1 - s2));
+  }
+  // P(te < T ≤ te + Δt | T > te)
+  function probabilidadBPT(mu, alfa, te, dt) {
+    if (!esPositivo(mu) || !esPositivo(alfa) || !esNumero(te) || te < 0 || !esPositivo(dt)) return null;
+    var S0 = bptSupervivencia(te, mu, alfa), S1 = bptSupervivencia(te + dt, mu, alfa);
+    if (S0 < 1e-200) {
+      // Cola extrema: S(t) no es representable; se usa la tasa de riesgo asintótica
+      // h(t) ≈ 1/(2μα²) + 3/(2t), evaluada a la mitad de la ventana.
+      var h = 1 / (2 * mu * alfa * alfa) + 3 / (2 * (te + dt / 2));
+      return 1 - Math.exp(-h * dt);
+    }
+    return Math.min(1, Math.max(0, (S0 - S1) / S0));
+  }
+  // Poisson (sin memoria): P = 1 − exp(−Δt/μ).
+  function probabilidadPoisson(mu, dt) {
+    if (!esPositivo(mu) || !esPositivo(dt)) return null;
+    return 1 - Math.exp(-dt / mu);
+  }
+
   return {
-    REFS: REFS, WC94_M: WC94_M, WC94_X: WC94_X, L10: L10,
-    NOMBRES: NOMBRES, UNIDADES: UNIDADES, TIPOS: TIPOS,
+    REFS: REFS, NOMBRES: NOMBRES, UNIDADES: UNIDADES, TIPOS: TIPOS, PARAMS: PARAMS,
+    WC94_M: WC94_M, WC94_X: WC94_X, TMG17: TMG17, L10: L10,
     log10: log10,
     magnitudWC94: magnitudWC94, magnitudL10: magnitudL10, magnitudHB02: magnitudHB02,
-    magnitudes: magnitudes, parametrosDesdeM: parametrosDesdeM,
+    magnitudTMG17: magnitudTMG17, magnitudes: magnitudes, curva: curva,
+    parametrosDesdeM: parametrosDesdeM,
     momentoSismico: momentoSismico, mwDesdeM0: mwDesdeM0, m0DesdeMw: m0DesdeMw,
+    momentoConIncertidumbre: momentoConIncertidumbre, anchoDesdeProfundidad: anchoDesdeProfundidad,
     netoDesdeVertical: netoDesdeVertical,
-    tasaDeslizamiento: tasaDeslizamiento,
-    recurrenciaPorTasa: recurrenciaPorTasa, recurrenciaPorEventos: recurrenciaPorEventos
+    generador: generador, resumen: resumen, histograma: histograma, percentil: percentil,
+    tasaDeslizamiento: tasaDeslizamiento, tasaMonteCarlo: tasaMonteCarlo,
+    recurrenciaPorTasa: recurrenciaPorTasa, recurrenciaMonteCarlo: recurrenciaMonteCarlo,
+    recurrenciaPorEventos: recurrenciaPorEventos,
+    erfc: erfc, phi: phi,
+    bptPdf: bptPdf, bptCdf: bptCdf, bptSupervivencia: bptSupervivencia,
+    probabilidadBPT: probabilidadBPT, probabilidadPoisson: probabilidadPoisson
   };
 });
