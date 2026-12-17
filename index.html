@@ -13,6 +13,12 @@
     <div class="contenedor">
       <h1>Calculadora paleosísmica</h1>
       <p class="sub">Magnitud, momento sísmico, tasa de deslizamiento, recurrencia y probabilidad condicional a partir de datos de campo, con relaciones empíricas publicadas y su incertidumbre.</p>
+      <div class="barra-informe">
+        <button class="boton suave" id="i-imprimir" type="button">Informe en PDF</button>
+        <button class="boton suave" id="i-enlace" type="button">Copiar enlace con los datos</button>
+        <button class="boton suave" id="i-borrar" type="button">Borrar datos</button>
+        <span class="nota" id="i-nota">Tus datos se guardan en este navegador.</span>
+      </div>
     </div>
   </header>
 
@@ -29,6 +35,7 @@
   </nav>
 
   <main class="contenedor">
+    <div class="solo-impresion" id="i-cab"></div>
 
     <!-- ================= MAGNITUD ================= -->
     <section id="magnitud" class="panel activo" role="tabpanel">
@@ -427,6 +434,7 @@
         <ul id="met-refs" class="referencias"></ul>
       </div>
     </section>
+    <div class="solo-impresion" id="i-refs"></div>
   </main>
 
   <footer class="contenedor pie-pagina">

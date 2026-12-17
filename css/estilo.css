@@ -214,8 +214,24 @@ svg.grafico { width: 100%; height: auto; display: block; font-family: inherit; }
   .cifra b { font-size: 1.1rem; }
   th, td { padding: 6px 8px; }
 }
+/* Barra de informe */
+.barra-informe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.barra-informe .nota { margin: 0; font-size: .85rem; }
+.solo-impresion { display: none; }
+
 @media print {
-  .pestanas, .acciones, .boton, .pie-pagina { display: none; }
+  :root {
+    --fondo: #ffffff; --panel: #ffffff; --panel-2: #f8f6f1; --texto: #1f2328; --suave: #5f6368;
+    --borde: #ddd8cc; --acento: #9a4a17; --acento-suave: #f3e5d8; --aviso: #8a5a00; --aviso-fondo: #fff4d6;
+    --error: #b3261e; --rejilla: #ebe7de; --c-wc94: #2f6db5; --c-tmg17: #c0562a; --c-l10: #2e8b57;
+    --c-hb02: #7b4fb0; --c-bpt: #9a4a17; --c-poi: #2f6db5; --c-barras: #c9a27e;
+  }
+  body { background: #fff; color: #1f2328; }
+  .pestanas, .acciones, .boton, .pie-pagina, .barra-informe { display: none; }
   .panel { display: block; }
   .tarjeta { box-shadow: none; break-inside: avoid; }
+  body.informe .sin-datos, body.informe #metodologia, body.informe .cabecera .sub { display: none; }
+  body.informe .solo-impresion { display: block; }
+  #i-cab { font-size: .9rem; color: var(--suave); margin-bottom: 12px; word-break: break-all; }
+  #i-refs { font-size: .85rem; }
 }

@@ -16,6 +16,8 @@ Página web para estimar la magnitud de paleosismos y parámetros de actividad d
 | Recurrencia | Intervalo = desplazamiento por evento / tasa (Monte Carlo), intervalo de Mmax por balance de momento (Monte Carlo), o intervalo medio a partir de edades de eventos: valores fijos, edades con error, rangos calibrados 2σ o curvas de OxCal, con Monte Carlo que respeta el orden estratigráfico (μ, CoV y años desde el último evento). Probabilidad condicional de un evento en los próximos Δt años con el modelo BPT y comparación con Poisson, con gráficos, sensibilidad a la aperiodicidad α y Monte Carlo sobre la incertidumbre de μ, α y la edad del último evento. |
 | Metodología | Ecuaciones, supuestos, tablas de coeficientes y referencias completas. |
 
+Los datos que escribes se guardan en tu navegador y se recuperan al volver. **Copiar enlace con los datos** genera una dirección que abre la calculadora con los mismos valores, e **Informe en PDF** imprime solo las pestañas con datos, con la fecha, ese enlace y las referencias (en el diálogo de impresión, «Guardar como PDF»).
+
 ## Relaciones y métodos
 
 - **Wells y Coppersmith (1994)**, tablas 2A y 2B: SRL, RLD, RW, RA, MD y AD para rumbo, inversa, normal y todos los tipos. Las relaciones de desplazamiento para fallas inversas no son significativas al 95 % según la propia fuente; la calculadora lo advierte.

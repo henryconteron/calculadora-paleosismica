@@ -860,9 +860,149 @@
     }
   }
 
-  // Estado inicial
-  var hash = (location.hash || "").slice(1);
-  if (hash && $(hash) && $(hash).classList.contains("panel")) abrir(hash);
+  // ---------------------------------------------------------------------------
+  // Guardar datos (navegador y enlace) e informe imprimible
+  // ---------------------------------------------------------------------------
+  var CLAVE = "calculadora-paleosismica-v1";
+  function campos(raiz) {
+    return Array.prototype.filter.call((raiz || document.querySelector("main")).querySelectorAll("input[id], select[id], textarea[id]"),
+      function (e) { return e.type !== "button" && e.type !== "file"; });
+  }
+  function porDefecto(e) {
+    if (e.tagName === "SELECT") {
+      var d = Array.prototype.filter.call(e.options, function (o) { return o.defaultSelected; })[0] || e.options[0];
+      return d ? d.value : "";
+    }
+    return e.defaultValue;
+  }
+  function esMarca(e) { return e.type === "checkbox" || e.type === "radio"; }
+  function cambiado(e) { return esMarca(e) ? e.checked !== e.defaultChecked : e.value !== porDefecto(e); }
+  function valorDe(e) { return esMarca(e) ? (e.checked ? 1 : 0) : e.value; }
+  function panelActivo() { var a = document.querySelector(".panel.activo"); return a ? a.id : "magnitud"; }
+  function estado() {
+    var d = {};
+    campos().forEach(function (e) { if (cambiado(e)) d[e.id] = valorDe(e); });
+    var o = { v: 1, d: d, p: panelActivo() };
+    if (muestrasTe && ultimosEventos && ultimosEventos.mc && muestrasTe === ultimosEventos.mc.muestrasTe) o.te = 1;
+    return o;
+  }
+  function codificar(o) {
+    var b = btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+    return b.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function decodificar(t) {
+    try {
+      var b = t.replace(/-/g, "+").replace(/_/g, "/");
+      while (b.length % 4) b += "=";
+      var o = JSON.parse(decodeURIComponent(escape(atob(b))));
+      return o && typeof o.d === "object" ? o : null;
+    } catch (err) { return null; }
+  }
+  function guardar() {
+    try {
+      var o = estado();
+      if (Object.keys(o.d).length) localStorage.setItem(CLAVE, JSON.stringify(o));
+      else localStorage.removeItem(CLAVE);
+    } catch (err) { /* modo privado o almacenamiento lleno */ }
+  }
+  function aplicar(o) {
+    if (!o || !o.d) return false;
+    var ids = Object.keys(o.d).filter(function (id) { return $(id) && campos().indexOf($(id)) >= 0; });
+    if (!ids.length) return false;
+    // Primero las listas (cambian etiquetas y modos), luego los valores.
+    function primero(e) { return e.tagName === "SELECT" || esMarca(e) ? 0 : 1; }
+    ids.sort(function (a, b) { return primero($(a)) - primero($(b)); });
+    ids.forEach(function (id) {
+      var e = $(id);
+      if (esMarca(e)) e.checked = !!o.d[id];
+      else e.value = String(o.d[id]);
+      e.dispatchEvent(new Event(primero(e) === 0 ? "change" : "input", { bubbles: true }));
+    });
+    if (o.d["p-mu-s"] || o.d["p-alfa-s"] || o.d["p-te-s"]) $("p-inc").open = true;
+    if (o.d["e-curva"]) $("e-oxcal").open = true;
+    if (o.te) {
+      calcEventos();
+      if (ultimosEventos && ultimosEventos.mc) { muestrasTe = ultimosEventos.mc.muestrasTe; $("p-inc").open = true; }
+    }
+    if (o.p && $(o.p) && $(o.p).classList.contains("panel")) abrir(o.p);
+    return true;
+  }
+  var guardarLuego = demorar(guardar, 400);
+  document.querySelector("main").addEventListener("input", guardarLuego);
+  document.querySelector("main").addEventListener("change", guardarLuego);
+  document.querySelectorAll("main button").forEach(function (b) { b.addEventListener("click", guardarLuego); });
+
+  $("i-enlace").addEventListener("click", function () {
+    var o = estado();
+    if (!Object.keys(o.d).length) { $("i-nota").textContent = "Todavía no hay datos que guardar en el enlace."; return; }
+    var url = location.href.split("#")[0] + "#d=" + codificar(o);
+    copiar(url, this);
+    $("i-nota").textContent = url.length > 8000 ? "Enlace copiado, pero es largo (" + url.length + " caracteres, por la curva o el perfil pegado); algunas apps de mensajería lo cortan." : "Enlace copiado: abre la calculadora con estos datos.";
+  });
+  $("i-borrar").addEventListener("click", function () {
+    if (!window.confirm("¿Borrar todos los datos escritos en la calculadora?")) return;
+    try { localStorage.removeItem(CLAVE); } catch (err) { /* nada */ }
+    var p = panelActivo();
+    location.href = location.href.split("#")[0] + "#" + p;
+    location.reload();
+  });
+
+  // Informe: solo se imprimen las pestañas y tarjetas con datos, con fecha, enlace y referencias.
+  // Cuenta como dato lo que se escribe; las listas y casillas solo eligen opciones.
+  function primeroDato(e) { return e.tagName !== "SELECT" && !esMarca(e); }
+  var abiertosAntes = [];
+  function prepararInforme() {
+    var conDatos = false;
+    document.querySelectorAll(".panel").forEach(function (panel) {
+      if (panel.id === "metodologia") return;
+      var tarjetas = panel.querySelectorAll(".tarjeta"), hayPanel = false;
+      tarjetas.forEach(function (t) {
+        var cs = campos(t), hay = cs.some(function (e) { return primeroDato(e) && cambiado(e); });
+        t.classList.toggle("sin-datos", cs.length > 0 && !hay);
+        if (hay) hayPanel = true;
+      });
+      panel.classList.toggle("sin-datos", !hayPanel);
+      if (hayPanel) conDatos = true;
+    });
+    if (!conDatos) { limpiarInforme(); return false; }
+    abiertosAntes = [];
+    document.querySelectorAll("main details").forEach(function (dd) {
+      if (!dd.open && campos(dd).some(function (e) { return primeroDato(e) && cambiado(e); })) { dd.open = true; abiertosAntes.push(dd); }
+    });
+    var fecha = new Date().toLocaleDateString("es", { year: "numeric", month: "long", day: "numeric" });
+    var url = location.href.split("#")[0] + "#d=" + codificar(estado());
+    $("i-cab").innerHTML = "<p>Informe generado el " + esc(fecha) + " con la calculadora paleosísmica. Los cálculos y supuestos se describen en la pestaña Metodología.</p>" +
+      (url.length <= 8000 ? "<p>Datos de este informe: <a href='" + esc(url) + "'>" + esc(url) + "</a></p>" : "");
+    $("i-refs").innerHTML = "<div class='tarjeta'><h2>Referencias</h2><ul class='referencias'>" + $("met-refs").innerHTML + "</ul></div>";
+    document.body.classList.add("informe");
+    return true;
+  }
+  function limpiarInforme() {
+    document.body.classList.remove("informe");
+    document.querySelectorAll(".sin-datos").forEach(function (x) { x.classList.remove("sin-datos"); });
+    abiertosAntes.forEach(function (dd) { dd.open = false; });
+    abiertosAntes = [];
+  }
+  window.addEventListener("beforeprint", function () { if (!document.body.classList.contains("informe")) prepararInforme(); });
+  window.addEventListener("afterprint", limpiarInforme);
+  $("i-imprimir").addEventListener("click", function () {
+    if (!prepararInforme()) { $("i-nota").textContent = "Escribe algún dato antes de generar el informe."; return; }
+    $("i-nota").textContent = "En el diálogo de impresión elige «Guardar como PDF».";
+    window.print();
+  });
+
+  // Estado inicial: datos del enlace (#d=...), si no los guardados en el navegador.
+  var hash = (location.hash || "").slice(1), restaurado = false;
+  if (hash.indexOf("d=") === 0) {
+    restaurado = aplicar(decodificar(hash.slice(2)));
+    if (restaurado) $("i-nota").textContent = "Datos cargados desde el enlace.";
+    else $("i-nota").textContent = "No pude leer los datos del enlace.";
+  } else {
+    if (hash && $(hash) && $(hash).classList.contains("panel")) abrir(hash);
+    try { restaurado = aplicar(JSON.parse(localStorage.getItem(CLAVE) || "null")); } catch (err) { restaurado = false; }
+    if (restaurado) $("i-nota").textContent = "Se recuperaron los datos de tu última sesión en este navegador.";
+    if (restaurado && hash && $(hash) && $(hash).classList.contains("panel")) abrir(hash);
+  }
   calcMagnitud(); calcInversa(); calcConv(); calcProbabilidad();
   if (document.readyState === "complete") renderizarEcuaciones();
   else window.addEventListener("load", renderizarEcuaciones);
