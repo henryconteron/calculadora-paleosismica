@@ -991,6 +991,84 @@
     window.print();
   });
 
+  // ---------------------------------------------------------------------------
+  // Diseño: aviso de "sin resultados", ejemplos y unidades dentro de los campos
+  // ---------------------------------------------------------------------------
+  function seVe(n, tope) {
+    for (var x = n; x && x !== tope; x = x.parentElement) {
+      if (x.hidden || x.classList.contains("vacio")) return false;
+    }
+    return true;
+  }
+  function revisarVacio(col) {
+    var hay = Array.prototype.some.call(col.querySelectorAll("svg, .cifras, tbody tr, .error, .aviso"), function (n) { return seVe(n, col); });
+    col.classList.toggle("con-res", hay);
+  }
+  document.querySelectorAll(".col-res").forEach(function (col) {
+    revisarVacio(col);
+    if (window.MutationObserver) {
+      new MutationObserver(function () { revisarVacio(col); })
+        .observe(col, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    }
+  });
+
+  function poner(id, v) {
+    var e = $(id); if (!e) return;
+    e.value = v;
+    e.dispatchEvent(new Event("input", { bubbles: true }));
+    e.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  var EJEMPLOS = {
+    magnitud: function () { $("m-ejemplo").click(); },
+    escarpe: function () { $("s-ejemplo").click(); },
+    momento: [["o-L", 85], ["o-W", 15], ["o-D", 2.5], ["o-D-s", 0.5]],
+    tasa: [["t-D-1", 12], ["t-D-2", 2], ["t-E-1", 8], ["t-E-2", 1]],
+    rtasa: [["r-D-1", 2], ["r-D-2", 0.5], ["r-T-1", 1], ["r-T-2", 0.2]],
+    balance: [["b-M", 7], ["b-L", 60], ["b-W", 15], ["b-v", 2]],
+    trinchera: [["k-d", 2], ["k-d-s", 0.3]],
+    eventos: [["e-edades", "1250 ± 50\n2400 ± 80\n3600-3900\n5100 ± 120"]],
+    probabilidad: [["p-modo", "te"], ["p-mu", 1000], ["p-te", 600], ["p-dt", 50]]
+  };
+  document.querySelectorAll("[data-ejemplo]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var ej = EJEMPLOS[b.dataset.ejemplo];
+      if (typeof ej === "function") ej();
+      else if (ej) ej.forEach(function (par) { poner(par[0], par[1]); });
+      $("i-nota").textContent = "Cargué valores de ejemplo. Cámbialos por tus datos.";
+    });
+  });
+
+  var menu = document.querySelector(".menu-informe");
+  if (menu) {
+    menu.querySelectorAll("button").forEach(function (b) { b.addEventListener("click", function () { menu.open = false; }); });
+    document.addEventListener("click", function (ev) { if (menu.open && !menu.contains(ev.target)) menu.open = false; });
+  }
+
+  var UNIDAD_OK = /^(km|km²|m|°|GPa|mm\/a|ka)$/;
+  function ponerUnidad(inp, u) {
+    if (!inp || inp.parentElement.classList.contains("con-unidad")) return;
+    var s = document.createElement("span");
+    s.className = "con-unidad";
+    s.setAttribute("data-u", u);
+    inp.parentNode.insertBefore(s, inp);
+    s.appendChild(inp);
+    inp.style.paddingRight = (1.3 + 0.6 * u.length) + "em";
+  }
+  document.querySelectorAll(".campo-doble").forEach(function (c) {
+    var et = c.querySelector("span");
+    if (!et) return;
+    var m = et.textContent.match(/\s*\(([^()]+)\)\s*$/);
+    if (!m || !UNIDAD_OK.test(m[1])) return;
+    et.textContent = et.textContent.slice(0, m.index);
+    c.querySelectorAll("input").forEach(function (i) { ponerUnidad(i, m[1]); });
+  });
+  document.querySelectorAll(".dist").forEach(function (d) {
+    var u = d.dataset.unidad, et = d.querySelector(".dist-cab span");
+    if (!u || !UNIDAD_OK.test(u)) return;
+    if (et) et.textContent = d.dataset.nombre;
+    d.querySelectorAll("input").forEach(function (i) { ponerUnidad(i, u); });
+  });
+
   // Estado inicial: datos del enlace (#d=...), si no los guardados en el navegador.
   var hash = (location.hash || "").slice(1), restaurado = false;
   if (hash.indexOf("d=") === 0) {

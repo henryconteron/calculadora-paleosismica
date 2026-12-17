@@ -1,6 +1,4 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
+<!DOCTYPE html><html lang="es"><head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Calculadora paleosísmica: magnitud a partir de la ruptura, momento sísmico, tasa de deslizamiento con Monte Carlo, recurrencia y probabilidad condicional (Poisson y BPT), con relaciones empíricas publicadas.">
@@ -10,16 +8,32 @@
 </head>
 <body>
   <header class="cabecera">
-    <div class="contenedor">
-      <h1>Calculadora paleosísmica</h1>
-      <p class="sub">Magnitud, momento sísmico, tasa de deslizamiento, recurrencia y probabilidad condicional a partir de datos de campo, con relaciones empíricas publicadas y su incertidumbre.</p>
-      <div class="barra-informe">
-        <button class="boton suave" id="i-imprimir" type="button">Informe en PDF</button>
-        <button class="boton suave" id="i-enlace" type="button">Copiar enlace con los datos</button>
-        <button class="boton suave" id="i-borrar" type="button">Borrar datos</button>
-        <span class="nota" id="i-nota">Tus datos se guardan en este navegador.</span>
+    <div class="contenedor cab-fila">
+      <svg class="logo" viewBox="0 0 64 48" aria-hidden="true">
+        <defs>
+          <clipPath id="logo-izq"><polygon points="0,0 40,0 24,48 0,48"/></clipPath>
+          <clipPath id="logo-der"><polygon points="40,0 64,0 64,48 24,48"/></clipPath>
+          <g id="logo-capas"><rect class="l-c1" x="0" y="8" width="64" height="10"/><rect class="l-c2" x="0" y="18" width="64" height="10"/><rect class="l-c3" x="0" y="28" width="64" height="28"/></g>
+        </defs>
+        <g clip-path="url(#logo-der)"><use href="#logo-capas"/></g>
+        <g clip-path="url(#logo-izq)"><use href="#logo-capas" transform="translate(0,9)"/></g>
+        <line class="l-falla" x1="41" y1="2" x2="24" y2="48"/>
+      </svg>
+      <div class="cab-texto">
+        <h1>Calculadora paleosísmica</h1>
+        <p class="sub">Magnitud, momento, tasa de deslizamiento, recurrencia y probabilidad a partir de datos de campo, con relaciones publicadas y su incertidumbre.</p>
       </div>
+      <details class="menu-informe">
+        <summary>Informe y datos</summary>
+        <div class="menu">
+          <button id="i-imprimir" type="button">Informe en PDF</button>
+          <button id="i-enlace" type="button">Copiar enlace con los datos</button>
+          <button id="i-borrar" type="button" class="peligro">Borrar datos</button>
+          <p class="menu-nota">Tus datos se guardan en este navegador.</p>
+        </div>
+      </details>
     </div>
+    <div class="contenedor"><p class="nota-estado" id="i-nota" aria-live="polite"></p></div>
   </header>
 
   <nav class="pestanas" role="tablist" aria-label="Secciones">
@@ -39,7 +53,9 @@
 
     <!-- ================= MAGNITUD ================= -->
     <section id="magnitud" class="panel activo" role="tabpanel">
-      <div class="tarjeta">
+      <div class="par">
+        <div class="col-datos">
+        <div class="tarjeta">
         <div class="tit-tarjeta">
           <h2>Magnitud a partir de la ruptura</h2>
           <button class="boton suave" id="m-ejemplo" type="button">Ejemplo: Landers 1992</button>
@@ -48,7 +64,7 @@
         <div class="fila">
           <label class="campo">Tipo de falla
             <select id="m-tipo">
-              <option value="R" selected>Inversa</option>
+              <option value="R" selected="">Inversa</option>
               <option value="N">Normal</option>
               <option value="SS">Rumbo</option>
               <option value="ALL">Todos los tipos (WC94)</option>
@@ -57,18 +73,28 @@
           </label>
           <label class="check"><input type="checkbox" id="m-scr"> Región continental estable (SCR, Leonard 2010)</label>
         </div>
-        <fieldset class="relaciones">
-          <legend>Relaciones</legend>
-          <label class="check"><input type="checkbox" id="m-usar-WC94" checked> Wells y Coppersmith (1994)</label>
-          <label class="check"><input type="checkbox" id="m-usar-TMG17" checked> Thingbaijam et al. (2017)</label>
-          <label class="check"><input type="checkbox" id="m-usar-L10" checked> Leonard (2010)</label>
-          <label class="check"><input type="checkbox" id="m-usar-HB02" checked> Hanks y Bakun (2002)</label>
-        </fieldset>
+
         <p class="nota" id="m-aplica"></p>
         <div class="rejilla-entradas" id="m-entradas"></div>
+        <details class="desplegable" id="m-avanzadas">
+          <summary>Opciones avanzadas: relaciones a usar</summary>
+          <fieldset class="relaciones">
+            <legend>Relaciones</legend>
+            <label class="check"><input type="checkbox" id="m-usar-WC94" checked=""> Wells y Coppersmith (1994)</label>
+            <label class="check"><input type="checkbox" id="m-usar-TMG17" checked=""> Thingbaijam et al. (2017)</label>
+            <label class="check"><input type="checkbox" id="m-usar-L10" checked=""> Leonard (2010)</label>
+            <label class="check"><input type="checkbox" id="m-usar-HB02" checked=""> Hanks y Bakun (2002)</label>
+          </fieldset>
+        </details>
       </div>
-
-      <div class="tarjeta" id="m-salida" hidden>
+        </div>
+        <div class="col-res">
+        <div class="vacio">
+          <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 30 L26 30 L34 14 L62 14" class="v-sup"></path><path d="M26 38 L34 6" class="v-falla"></path><path d="M2 36 L24 36 M36 22 L62 22" class="v-capa"></path></svg>
+          <p>Escribe tus datos y aquí aparecen los resultados.</p>
+          <button class="boton suave" type="button" data-ejemplo="magnitud">Probar con un ejemplo</button>
+        </div>
+        <div class="tarjeta" id="m-salida" hidden="">
         <div class="tit-tarjeta">
           <h2>Resultados</h2>
           <div class="acciones">
@@ -87,18 +113,24 @@
         <p class="nota pie">Línea continua: rango de datos de la regresión. Punteada: extrapolación. Banda: ±1σ de la regresión. Franja vertical: tu valor ±1σ.</p>
         <div class="tabla"><table id="m-tabla"></table></div>
       </div>
+        </div>
+      </div>
+
+      
     </section>
 
     <!-- ================= DESDE M ================= -->
     <section id="inversa" class="panel" role="tabpanel">
-      <div class="tarjeta">
+      <div class="par">
+        <div class="col-datos">
+        <div class="tarjeta">
         <h2>Parámetros esperados para una magnitud</h2>
         <p class="nota">Regresiones de log X sobre M de Wells y Coppersmith (1994) y relaciones de Thingbaijam et al. (2017). Sirve para comparar con lo que observas en campo o trinchera.</p>
         <div class="fila">
           <label class="campo">Magnitud Mw<input type="number" id="i-M" step="0.1" inputmode="decimal" value="7.0"></label>
           <label class="campo">Tipo de falla
             <select id="i-tipo">
-              <option value="R" selected>Inversa</option>
+              <option value="R" selected="">Inversa</option>
               <option value="N">Normal</option>
               <option value="SS">Rumbo</option>
               <option value="ALL">Todos los tipos (WC94)</option>
@@ -107,18 +139,29 @@
           </label>
         </div>
       </div>
-      <div class="tarjeta" id="i-salida">
+        </div>
+        <div class="col-res">
+        <div class="vacio">
+          <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 30 L26 30 L34 14 L62 14" class="v-sup"></path><path d="M26 38 L34 6" class="v-falla"></path><path d="M2 36 L24 36 M36 22 L62 22" class="v-capa"></path></svg>
+          <p>Escribe tus datos y aquí aparecen los resultados.</p>
+        </div>
+        <div class="tarjeta" id="i-salida">
         <div class="tit-tarjeta">
           <h2>Resultados</h2>
           <div class="acciones"><button class="boton suave" id="i-copiar" type="button">Copiar</button></div>
         </div>
         <div class="tabla"><table id="i-tabla"></table></div>
       </div>
+        </div>
+      </div>
+      
     </section>
 
     <!-- ================= MOMENTO ================= -->
     <section id="momento" class="panel" role="tabpanel">
-      <div class="tarjeta">
+      <div class="par">
+        <div class="col-datos">
+        <div class="tarjeta">
         <h2>Momento sísmico y magnitud de momento</h2>
         <p class="nota">\(M_0 = \mu L W \bar{D}\) y \(M_w = \tfrac{2}{3}(\log_{10} M_0 - 9.1)\), con \(M_0\) en N·m. La incertidumbre se propaga en escala logarítmica.</p>
         <div class="rejilla-entradas">
@@ -138,10 +181,20 @@
           <p class="nota" id="o-Wcalc">\(W = (z_{base} - z_{tope}) / \sin\delta\)</p>
         </details>
       </div>
-      <div class="tarjeta" id="o-salida" hidden>
+        </div>
+        <div class="col-res">
+        <div class="vacio">
+          <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 30 L26 30 L34 14 L62 14" class="v-sup"></path><path d="M26 38 L34 6" class="v-falla"></path><path d="M2 36 L24 36 M36 22 L62 22" class="v-capa"></path></svg>
+          <p>Escribe tus datos y aquí aparecen los resultados.</p>
+          <button class="boton suave" type="button" data-ejemplo="momento">Probar con un ejemplo</button>
+        </div>
+        <div class="tarjeta" id="o-salida" hidden="">
         <div class="tit-tarjeta"><h2>Resultados</h2><div class="acciones"><button class="boton suave" id="o-copiar" type="button">Copiar</button></div></div>
         <div id="o-res" class="resumen"></div>
       </div>
+        </div>
+      </div>
+      
       <div class="tarjeta">
         <h2>Conversión Mw ↔ M0</h2>
         <div class="fila">
@@ -156,8 +209,17 @@
       <div class="tarjeta">
         <div class="tit-tarjeta"><h2>Separación vertical desde un perfil topográfico</h2><div class="acciones"><button class="boton suave" id="s-ejemplo" type="button">Cargar ejemplo</button></div></div>
         <p class="nota">Pega el perfil perpendicular al escarpe (distancia y cota en metros, una pareja por línea). Indica qué tramos son la superficie a cada lado y, si quieres, la cara del escarpe. Se ajusta una recta a cada tramo y la separación vertical se mide entre las superficies proyectadas en la mitad de la cara.</p>
-        <label class="campo ancho">Perfil (x, z en m)<textarea id="s-perfil" rows="6" inputmode="decimal" placeholder="0 1250.4&#10;2 1250.2&#10;4 1250.1"></textarea></label>
-        <div class="rejilla-entradas">
+        
+        
+        
+        
+        
+      <div class="dos-col">
+          <div class="col-datos">
+          <label class="campo ancho">Perfil (x, z en m)<textarea id="s-perfil" rows="6" inputmode="decimal" placeholder="0 1250.4
+2 1250.2
+4 1250.1"></textarea></label>
+          <div class="rejilla-entradas">
           <div class="campo-doble"><span>Superficie izquierda: x desde – hasta</span><input type="number" id="s-i0" step="any" inputmode="decimal" aria-label="Inicio de la superficie izquierda"><input type="number" id="s-i1" step="any" inputmode="decimal" aria-label="Fin de la superficie izquierda"></div>
           <div class="campo-doble"><span>Cara del escarpe (opcional)</span><input type="number" id="s-c0" step="any" inputmode="decimal" aria-label="Inicio de la cara"><input type="number" id="s-c1" step="any" inputmode="decimal" aria-label="Fin de la cara"></div>
           <div class="campo-doble"><span>Superficie derecha: x desde – hasta</span><input type="number" id="s-d0" step="any" inputmode="decimal" aria-label="Inicio de la superficie derecha"><input type="number" id="s-d1" step="any" inputmode="decimal" aria-label="Fin de la superficie derecha"></div>
@@ -166,15 +228,29 @@
           </label>
           <div class="campo-doble"><span>Buzamiento de la falla (°)</span><input type="number" id="s-buz" min="0" max="90" step="any" inputmode="decimal" value="60"><input type="number" id="s-buz-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre del buzamiento"></div>
         </div>
-        <div id="s-res" class="resumen"></div>
-        <div id="s-graf" class="grafico-cont"></div>
-        <div class="acciones"><button class="boton suave" id="s-usar" type="button" hidden>Usar el desplazamiento neto en la tasa</button></div>
-      </div>
+          </div>
+          <div class="col-res">
+          <div class="vacio">
+          <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 30 L26 30 L34 14 L62 14" class="v-sup"></path><path d="M26 38 L34 6" class="v-falla"></path><path d="M2 36 L24 36 M36 22 L62 22" class="v-capa"></path></svg>
+          <p>Escribe tus datos y aquí aparecen los resultados.</p>
+          <button class="boton suave" type="button" data-ejemplo="escarpe">Probar con un ejemplo</button>
+        </div>
+          <div id="s-res" class="resumen"></div>
+          <div id="s-graf" class="grafico-cont"></div>
+          <div class="acciones"><button class="boton suave" id="s-usar" type="button" hidden="">Usar el desplazamiento neto en la tasa</button></div>
+          </div>
+        </div></div>
 
       <div class="tarjeta">
         <h2>Magnitud desde un desplazamiento en trinchera</h2>
         <p class="nota">Un desplazamiento medido en un punto no es el promedio de la ruptura: depende de dónde cayó la trinchera. Siguiendo a Biasi y Weldon (2006), la magnitud se estima con probabilidad bayesiana, combinando la relación AD–M, la variación del desplazamiento a lo largo de la ruptura y la probabilidad de que el sismo rompa la superficie.</p>
-        <div class="rejilla-entradas">
+        
+        
+        
+        
+      <div class="dos-col">
+          <div class="col-datos">
+          <div class="rejilla-entradas">
           <div class="campo-doble"><span>Desplazamiento por evento d (m)</span><input type="number" id="k-d" min="0" step="any" inputmode="decimal"><input type="number" id="k-d-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de d"></div>
           <label class="campo">Tipo de falla
             <select id="k-tipo"><option value="N">Normal</option><option value="R">Inversa</option><option value="SS">Rumbo</option><option value="ALL">Todas</option></select>
@@ -192,15 +268,25 @@
             <select id="k-rup"><option value="si">Incluir (Wells y Coppersmith, 1993)</option><option value="no">No incluir</option></select>
           </label>
         </div>
-        <div id="k-res" class="resumen"></div>
-        <div id="k-graf" class="grafico-cont"></div>
-        <div class="tabla"><table id="k-comp"></table></div>
-      </div>
+          </div>
+          <div class="col-res">
+          <div class="vacio">
+          <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 30 L26 30 L34 14 L62 14" class="v-sup"></path><path d="M26 38 L34 6" class="v-falla"></path><path d="M2 36 L24 36 M36 22 L62 22" class="v-capa"></path></svg>
+          <p>Escribe tus datos y aquí aparecen los resultados.</p>
+          <button class="boton suave" type="button" data-ejemplo="trinchera">Probar con un ejemplo</button>
+        </div>
+          <div id="k-res" class="resumen"></div>
+          <div id="k-graf" class="grafico-cont"></div>
+          <div class="tabla"><table id="k-comp"></table></div>
+          </div>
+        </div></div>
     </section>
 
     <!-- ================= TASA ================= -->
     <section id="tasa" class="panel" role="tabpanel">
-      <div class="tarjeta">
+      <div class="par">
+        <div class="col-datos">
+        <div class="tarjeta">
         <h2>Tasa de deslizamiento</h2>
         <p class="nota">Propagación por Monte Carlo del desplazamiento acumulado y la edad del marcador desplazado (Zechar y Frankel, 2009). La tasa en m/ka es igual a mm/a.</p>
         <div class="fila">
@@ -214,17 +300,24 @@
         <div class="rejilla-dist">
           <div class="dist" data-prefijo="t-D" data-unidad="m" data-nombre="Desplazamiento acumulado"></div>
           <div class="dist" data-prefijo="t-E" data-unidad="ka" data-nombre="Edad del marcador"></div>
-          <div class="dist" data-prefijo="t-B" data-unidad="°" data-nombre="Buzamiento de la falla" id="t-buz" hidden></div>
+          <div class="dist" data-prefijo="t-B" data-unidad="°" data-nombre="Buzamiento de la falla" id="t-buz" hidden=""></div>
         </div>
         <div class="fila">
           <label class="campo">Simulaciones
-            <select id="t-n"><option value="10000">10 000</option><option value="100000" selected>100 000</option><option value="500000">500 000</option></select>
+            <select id="t-n"><option value="10000">10 000</option><option value="100000" selected="">100 000</option><option value="500000">500 000</option></select>
           </label>
           <label class="campo">Semilla<input type="number" id="t-semilla" value="2026" step="1" inputmode="numeric"></label>
           <button class="boton suave" id="t-ejemplo" type="button">Cargar ejemplo</button>
         </div>
       </div>
-      <div class="tarjeta" id="t-salida" hidden>
+        </div>
+        <div class="col-res">
+        <div class="vacio">
+          <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 30 L26 30 L34 14 L62 14" class="v-sup"></path><path d="M26 38 L34 6" class="v-falla"></path><path d="M2 36 L24 36 M36 22 L62 22" class="v-capa"></path></svg>
+          <p>Escribe tus datos y aquí aparecen los resultados.</p>
+          <button class="boton suave" type="button" data-ejemplo="tasa">Probar con un ejemplo</button>
+        </div>
+        <div class="tarjeta" id="t-salida" hidden="">
         <div class="tit-tarjeta">
           <h2>Resultados</h2>
           <div class="acciones">
@@ -236,6 +329,9 @@
         <div id="t-hist" class="grafico-cont"></div>
         <p class="nota pie">Línea continua: mediana. Punteadas: percentiles 2.5 y 97.5. La distribución de un cociente es asimétrica; reporta mediana e intervalo.</p>
       </div>
+        </div>
+      </div>
+      
     </section>
 
     <!-- ================= RECURRENCIA Y PROBABILIDAD ================= -->
@@ -243,19 +339,39 @@
       <div class="tarjeta">
         <h2>Intervalo de recurrencia desde la tasa</h2>
         <p class="nota">\(T = D_e / v\): desplazamiento por evento entre tasa de deslizamiento, propagado por Monte Carlo.</p>
-        <div class="rejilla-dist">
+        
+        
+        
+        
+      <div class="dos-col">
+          <div class="col-datos">
+          <div class="rejilla-dist">
           <div class="dist" data-prefijo="r-D" data-unidad="m" data-nombre="Desplazamiento por evento"></div>
           <div class="dist" data-prefijo="r-T" data-unidad="mm/a" data-nombre="Tasa de deslizamiento"></div>
         </div>
-        <div id="r-res" class="resumen"></div>
-        <div id="r-hist" class="grafico-cont"></div>
-        <div class="acciones"><button class="boton suave" id="r-usar" type="button" hidden>Usar la mediana en la probabilidad</button></div>
-      </div>
+          </div>
+          <div class="col-res">
+          <div class="vacio">
+          <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 30 L26 30 L34 14 L62 14" class="v-sup"></path><path d="M26 38 L34 6" class="v-falla"></path><path d="M2 36 L24 36 M36 22 L62 22" class="v-capa"></path></svg>
+          <p>Escribe tus datos y aquí aparecen los resultados.</p>
+          <button class="boton suave" type="button" data-ejemplo="rtasa">Probar con un ejemplo</button>
+        </div>
+          <div id="r-res" class="resumen"></div>
+          <div id="r-hist" class="grafico-cont"></div>
+          <div class="acciones"><button class="boton suave" id="r-usar" type="button" hidden="">Usar la mediana en la probabilidad</button></div>
+          </div>
+        </div></div>
 
       <div class="tarjeta">
         <h2>Intervalo de recurrencia por balance de momento</h2>
         <p class="nota">Si la falla libera toda su tasa de momento \(\dot M_0 = c\,\mu L W v\) en sismos de magnitud \(M_{max}\), el intervalo es \(T = M_0(M_{max})/\dot M_0\) (Brune, 1968; Wesnousky, 1986). \(c\) es el acoplamiento sísmico: la fracción de la tasa que se libera en sismos.</p>
-        <div class="rejilla-entradas">
+        
+        
+        
+        
+      <div class="dos-col">
+          <div class="col-datos">
+          <div class="rejilla-entradas">
           <div class="campo-doble"><span>Magnitud Mmax (Mw)</span><input type="number" id="b-M" step="any" inputmode="decimal"><input type="number" id="b-M-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de Mmax"></div>
           <div class="campo-doble"><span>Longitud L (km)</span><input type="number" id="b-L" min="0" step="any" inputmode="decimal"><input type="number" id="b-L-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de L"></div>
           <div class="campo-doble"><span>Ancho W (km)</span><input type="number" id="b-W" min="0" step="any" inputmode="decimal"><input type="number" id="b-W-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de W"></div>
@@ -263,24 +379,47 @@
           <div class="campo-doble"><span>Rigidez μ (GPa)</span><input type="number" id="b-mu" min="0" step="any" inputmode="decimal" value="30"><input type="number" id="b-mu-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de μ"></div>
           <label class="campo">Acoplamiento sísmico c (0–1)<input type="number" id="b-c" min="0" max="1" step="0.05" inputmode="decimal" value="1"></label>
         </div>
-        <div id="b-res" class="resumen"></div>
-        <div id="b-hist" class="grafico-cont"></div>
-        <div class="acciones"><button class="boton suave" id="b-usar" type="button" hidden>Usar la mediana en la probabilidad</button></div>
-      </div>
+          </div>
+          <div class="col-res">
+          <div class="vacio">
+          <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 30 L26 30 L34 14 L62 14" class="v-sup"></path><path d="M26 38 L34 6" class="v-falla"></path><path d="M2 36 L24 36 M36 22 L62 22" class="v-capa"></path></svg>
+          <p>Escribe tus datos y aquí aparecen los resultados.</p>
+          <button class="boton suave" type="button" data-ejemplo="balance">Probar con un ejemplo</button>
+        </div>
+          <div id="b-res" class="resumen"></div>
+          <div id="b-hist" class="grafico-cont"></div>
+          <div class="acciones"><button class="boton suave" id="b-usar" type="button" hidden="">Usar la mediana en la probabilidad</button></div>
+          </div>
+        </div></div>
 
       <div class="tarjeta">
         <h2>Intervalo de recurrencia desde eventos datados</h2>
         <p class="nota">Una edad por línea, en años antes del presente (AP, referidos a 1950). Acepta un valor fijo (<code>1250</code>), una edad con error (<code>1250 ± 50</code>) o un rango calibrado 2σ (<code>1200-1350</code>). Si alguna edad tiene incertidumbre, el intervalo se calcula por Monte Carlo respetando el orden de los eventos.</p>
-        <label class="campo ancho">Edades (años AP)<textarea id="e-edades" rows="4" placeholder="1200-1350&#10;3400 ± 100&#10;5100 ± 150&#10;7800 ± 200"></textarea></label>
-        <div class="rejilla-entradas">
+        
+        
+        
+        
+        
+        
+        
+        
+      <div class="dos-col">
+          <div class="col-datos">
+          <label class="campo ancho">Edades (años AP)<textarea id="e-edades" rows="4" placeholder="1200-1350
+3400 ± 100
+5100 ± 150
+7800 ± 200"></textarea></label>
+          <div class="rejilla-entradas">
           <label class="campo">Rangos 2σ como
             <select id="e-rango"><option value="uniforme">Uniforme entre los límites</option><option value="normal">Normal (centro, σ = rango/4)</option></select>
           </label>
         </div>
-        <details class="desplegable" id="e-oxcal">
+          <details class="desplegable" id="e-oxcal">
           <summary>Agregar un evento desde una curva de OxCal</summary>
           <p class="nota">Pega dos columnas: año y probabilidad (por ejemplo, la exportación de datos de una distribución calibrada en OxCal). La curva se agrega como un evento más, así que no lo repitas en la lista.</p>
-          <label class="campo ancho">Curva (año, probabilidad)<textarea id="e-curva" rows="4" placeholder="-1520  0.0001&#10;-1515  0.0004&#10;..."></textarea></label>
+          <label class="campo ancho">Curva (año, probabilidad)<textarea id="e-curva" rows="4" placeholder="-1520  0.0001
+-1515  0.0004
+..."></textarea></label>
           <div class="rejilla-entradas">
             <label class="campo">Los años están en
               <select id="e-escala"><option value="dc">Calendario d.C. (a.C. negativos)</option><option value="ap">Años AP (1950)</option></select>
@@ -288,17 +427,34 @@
           </div>
           <p class="nota" id="e-curva-nota"></p>
         </details>
-        <div id="e-res" class="resumen"></div>
-        <div id="e-graf" class="grafico-cont"></div>
-        <div id="e-hist" class="grafico-cont"></div>
-        <div class="tabla"><table id="e-tabla"></table></div>
-        <div class="acciones"><button class="boton suave" id="e-usar" type="button" hidden>Usar en la probabilidad</button></div>
-      </div>
+          </div>
+          <div class="col-res">
+          <div class="vacio">
+          <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 30 L26 30 L34 14 L62 14" class="v-sup"></path><path d="M26 38 L34 6" class="v-falla"></path><path d="M2 36 L24 36 M36 22 L62 22" class="v-capa"></path></svg>
+          <p>Escribe tus datos y aquí aparecen los resultados.</p>
+          <button class="boton suave" type="button" data-ejemplo="eventos">Probar con un ejemplo</button>
+        </div>
+          <div id="e-res" class="resumen"></div>
+          <div id="e-graf" class="grafico-cont"></div>
+          <div id="e-hist" class="grafico-cont"></div>
+          <div class="tabla"><table id="e-tabla"></table></div>
+          <div class="acciones"><button class="boton suave" id="e-usar" type="button" hidden="">Usar en la probabilidad</button></div>
+          </div>
+        </div></div>
 
       <div class="tarjeta">
         <div class="tit-tarjeta"><h2>Probabilidad condicional de ocurrencia</h2><div class="acciones"><button class="boton suave" id="p-copiar" type="button">Copiar</button></div></div>
         <p class="nota">Probabilidad de que ocurra el próximo evento en los próximos Δt años, dado que no ha ocurrido en los te años desde el último. Modelo de Poisson (sin memoria) y Brownian Passage Time (BPT; Matthews et al., 2002).</p>
-        <div class="rejilla-entradas">
+        
+        
+        
+        
+        
+        
+        
+      <div class="dos-col">
+          <div class="col-datos">
+          <div class="rejilla-entradas">
           <label class="campo">Intervalo medio μ (años)<input type="number" id="p-mu" min="0" step="any" inputmode="decimal"></label>
           <label class="campo">Aperiodicidad α<input type="number" id="p-alfa" min="0" step="0.05" inputmode="decimal" value="0.5"></label>
           <label class="campo">Último evento dado como
@@ -307,7 +463,7 @@
           <label class="campo"><span id="p-te-etq">Años transcurridos te</span><input type="number" id="p-te" min="0" step="any" inputmode="decimal"></label>
           <label class="campo">Ventana Δt (años)<input type="number" id="p-dt" min="0" step="any" inputmode="decimal" value="50"></label>
         </div>
-        <details class="desplegable" id="p-inc">
+          <details class="desplegable" id="p-inc">
           <summary>Incertidumbre en μ, α y el último evento (Monte Carlo)</summary>
           <p class="nota">Cada parámetro se muestrea de una normal (truncada en valores positivos). La media de las probabilidades simuladas es la probabilidad promediada sobre la incertidumbre; el intervalo muestra cuánto cambia según los parámetros.</p>
           <div class="rejilla-entradas">
@@ -319,12 +475,20 @@
           <div id="p-mc" class="resumen"></div>
           <div id="p-mc-hist" class="grafico-cont"></div>
         </details>
-        <p class="nota" id="p-te-nota"></p>
-        <div id="p-res" class="resumen"></div>
-        <div id="p-pdf" class="grafico-cont"></div>
-        <div id="p-curva" class="grafico-cont"></div>
-        <div class="tabla"><table id="p-sens"></table></div>
-      </div>
+          <p class="nota" id="p-te-nota"></p>
+          </div>
+          <div class="col-res">
+          <div class="vacio">
+          <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 30 L26 30 L34 14 L62 14" class="v-sup"></path><path d="M26 38 L34 6" class="v-falla"></path><path d="M2 36 L24 36 M36 22 L62 22" class="v-capa"></path></svg>
+          <p>Escribe tus datos y aquí aparecen los resultados.</p>
+          <button class="boton suave" type="button" data-ejemplo="probabilidad">Probar con un ejemplo</button>
+        </div>
+          <div id="p-res" class="resumen"></div>
+          <div id="p-pdf" class="grafico-cont"></div>
+          <div id="p-curva" class="grafico-cont"></div>
+          <div class="tabla"><table id="p-sens"></table></div>
+          </div>
+        </div></div>
     </section>
 
     <!-- ================= METODOLOGÍA ================= -->
@@ -352,7 +516,7 @@
         <div class="tabla"><table id="met-l10"></table></div>
 
         <p><b>Hanks y Bakun (2002).</b> Modelo bilineal de magnitud contra área para grandes sismos continentales de rumbo:</p>
-        <p class="ecuacion">\[ M = \begin{cases} \log_{10} A + 3.98 & A \le 537\ \text{km}^2 \\ \tfrac{4}{3}\log_{10} A + 3.07 & A > 537\ \text{km}^2 \end{cases} \]</p>
+        <p class="ecuacion">\[ M = \begin{cases} \log_{10} A + 3.98 &amp; A \le 537\ \text{km}^2 \\ \tfrac{4}{3}\log_{10} A + 3.07 &amp; A &gt; 537\ \text{km}^2 \end{cases} \]</p>
         <p>El cambio de pendiente refleja la saturación del ancho de ruptura en el espesor sismogénico. Las dos ramas coinciden en \(M \approx 6.71\).</p>
 
         <p><b>Desplazamiento en trinchera</b> (Biasi y Weldon, 2006). Un desplazamiento \(d\) medido en un punto es el promedio de la ruptura por un factor \(r = D/AD\) que depende de la posición. Con la regla de Bayes:</p>
@@ -442,10 +606,11 @@
     <p>Los resultados son estimaciones con incertidumbre; revisa las fuentes antes de usarlos en un trabajo.</p>
   </footer>
 
-  <script src="vendor/katex/katex.min.js" defer></script>
-  <script src="vendor/katex/auto-render.min.js" defer></script>
-  <script src="js/calc.js" defer></script>
-  <script src="js/graficos.js" defer></script>
-  <script src="js/app.js" defer></script>
-</body>
-</html>
+  <script src="vendor/katex/katex.min.js" defer=""></script>
+  <script src="vendor/katex/auto-render.min.js" defer=""></script>
+  <script src="js/calc.js" defer=""></script>
+  <script src="js/graficos.js" defer=""></script>
+  <script src="js/app.js" defer=""></script>
+
+
+</body></html>
