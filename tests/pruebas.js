@@ -169,4 +169,32 @@ cerca(P.recurrenciaPorEventos([7800, 1200, 3400, 5100]).errorMedia, 500 / Math.s
 const h = P.histograma(Float64Array.from([0, 0.5, 1, 1.5, 2]), 4, 0, 2);
 cerca(h.reduce((s, b) => s + b.densidad * (b.x1 - b.x0), 0), 1, 1e-12, "Histograma normalizado");
 
+// --- Validación con casos publicados (ver pestaña Metodología, sección 8) ---
+// Baize et al. (2020), falla Pallatanga: SRL 150 km → Mw 7,5+; AD 2–8,6 m → Mw 7,3–7,9.
+cerca(P.magnitudWC94("SRL", "SS", 150).M, 7.6, 0.05, "Pallatanga SRL");
+cerca(P.magnitudWC94("AD", "SS", 2).M, 7.3, 0.05, "Pallatanga AD mínimo");
+cerca(P.magnitudWC94("AD", "SS", 8.6).M, 7.9, 0.05, "Pallatanga AD máximo");
+// Igualata: 68 m en 33 ka y 78 m en 14 ka → 2,1 y 5,6 mm/a.
+cerca(P.tasaDeslizamiento(68, 0, 33, 0).tasa, 2.1, 0.05, "Igualata tasa mínima");
+cerca(P.tasaDeslizamiento(78, 0, 14, 0).tasa, 5.6, 0.05, "Igualata tasa máxima");
+// Wald y Heaton (1994), Landers: L 65 km, W 15 km, potencia 2,3–2,7 km³, μ 30 GPa → M0 7–8e19 N·m, Mw 7,2.
+for (const pot of [2.3, 2.7]) {
+  const m0 = P.momentoSismico(65, 15, pot * 1e9 / (65e3 * 15e3), 3e10);
+  cerca(m0 / 1e19, 7.5, 0.65, "Landers M0 (potencia " + pot + ")");
+  cerca(P.mwDesdeM0(m0), 7.2, 0.05, "Landers Mw (potencia " + pot + ")");
+}
+// González et al. (2005), Parkfield: BPT μ 24,62 años, α 0,3759; probabilidad anual a largo plazo ≈ 13 %.
+cerca(1 - Math.exp(-1 / (2 * 24.62 * 0.3759 * 0.3759)), 0.134, 0.001, "Parkfield asíntota analítica");
+cerca(P.probabilidadBPT(24.62, 0.3759, 25, 1), 0.0925, 0.0075, "Parkfield P anual a 25 años (8,5–10 %)");
+// Neely et al. (2023), Mojave: μ 135 años, α 0,54, te 165 años, 30 años → ≈ 34 % BPT, 20 % Poisson.
+// La CDF cerrada de la gaussiana inversa da 35,64 %; se exige ese valor y ±2 puntos respecto al publicado.
+cerca(P.probabilidadBPT(135, 0.54, 165, 30), 0.3564, 0.001, "Mojave BPT contra fórmula cerrada");
+cerca(P.probabilidadBPT(135, 0.54, 165, 30), 0.34, 0.02, "Mojave BPT contra lo publicado");
+cerca(P.probabilidadPoisson(135, 30), 0.20, 0.005, "Mojave Poisson");
+// Monte Carlo contra integración numérica exacta del cociente D/T (D ~ N(3, 0,3) m, T ~ N(10, 1) ka).
+const mcv = P.tasaMonteCarlo({ tipo: "normal", media: 3, sigma: 0.3 }, { tipo: "normal", media: 10, sigma: 1 }, { n: 200000, semilla: 7 });
+cerca(mcv.p025, 0.2263, 0.002, "MC p2,5 contra integración");
+cerca(mcv.mediana, 0.3000, 0.002, "MC mediana contra integración");
+cerca(mcv.p975, 0.3976, 0.003, "MC p97,5 contra integración");
+
 console.log(`Todas las pruebas pasaron (${ok} comprobaciones).`);

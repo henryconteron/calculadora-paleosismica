@@ -294,7 +294,28 @@
           <li>Las probabilidades suponen un modelo de renovación para una sola fuente con eventos parecidos. No sustituyen un estudio de amenaza sísmica.</li>
         </ul>
 
-        <h3>8. Referencias</h3>
+        <h3>8. Validación con casos publicados</h3>
+        <p>Además de las pruebas automáticas, repetí con la calculadora cálculos que aparecen en artículos publicados. Los coeficientes de Wells y Coppersmith (1994) se compararon uno por uno con sus tablas 2A y 2B (48 valores, todos iguales) y los de Thingbaijam et al. (2017) con la implementación independiente de OpenQuake (18 valores, todos iguales).</p>
+        <div class="tabla"><table>
+          <thead><tr><th>Caso</th><th>Entradas</th><th>Publicado</th><th>Calculadora</th></tr></thead>
+          <tbody>
+            <tr><td>Falla Pallatanga, Ecuador (Baize et al., 2020)</td><td>SRL = 150 km, rumbo, WC94</td><td>Mw 7,5+</td><td>7,60</td></tr>
+            <tr><td>Falla Pallatanga, deslizamiento por evento</td><td>AD = 2 y 8,6 m, rumbo, WC94</td><td>Mw 7,3 – 7,9</td><td>7,31 – 7,87</td></tr>
+            <tr><td>Falla Pallatanga, Igualata</td><td>68 m en 33 ka y 78 m en 14 ka</td><td>2,1 – 5,6 mm/a</td><td>2,06 – 5,57 mm/a</td></tr>
+            <tr><td>Landers 1992 (Wald y Heaton, 1994)</td><td>L = 65 km, W = 15 km, potencia 2,3–2,7 km³, μ = 30 GPa</td><td>M0 = 7–8 × 10<sup>19</sup> N·m, Mw 7,2</td><td>M0 = 6,9–8,1 × 10<sup>19</sup> N·m, Mw 7,16–7,21</td></tr>
+            <tr><td>Parkfield (González et al., 2005)</td><td>BPT, μ = 24,62 años, α = 0,3759</td><td>Probabilidad anual a largo plazo ≈ 13 %; entre 8,5 y 10 % a los 25 años</td><td>13,4 % (asíntota); 9,9 % a los 25 años</td></tr>
+            <tr><td>San Andreas, sección Mojave (Neely et al., 2023)</td><td>BPT, μ = 135 años, α = 0,54, último evento 1857, ventana 30 años desde 2022</td><td>≈ 34 % (BPT); 20 % (Poisson)</td><td>35,6 % (BPT); 19,9 % (Poisson)</td></tr>
+          </tbody>
+        </table></div>
+        <p>En Mojave la diferencia de 1,6 puntos no viene del código: la fórmula cerrada de la CDF del modelo BPT (gaussiana inversa), programada aparte, da el mismo 35,6 %, y el modelo lognormal con los mismos datos da 36,6 % frente al 34 % que el artículo da para ambos; el valor publicado parece redondeado o leído de su figura. La tasa de deslizamiento por Monte Carlo se comparó además con la integración numérica exacta del cociente de dos variables aleatorias: los percentiles coinciden en tres cifras.</p>
+        <ul class="referencias">
+          <li>Baize, S., Audin, L., Alvarado, A., Jomard, H., Bablon, M., Champenois, J., Espin, P., Samaniego, P., Quidelleur, X., y Le Pennec, J.-L. (2020). Active tectonics and earthquake geology along the Pallatanga fault, central Andes of Ecuador. <i>Frontiers in Earth Science</i>, 8, 193. <a href="https://doi.org/10.3389/feart.2020.00193" rel="noopener">doi.org/10.3389/feart.2020.00193</a></li>
+          <li>González, Á., Gómez, J. B., y Pacheco, A. F. (2005). Updating seismic hazard at Parkfield. arXiv:physics/0411003.</li>
+          <li>Neely, J. S., Salditch, L., Spencer, B. D., y Stein, S. (2023). A more realistic earthquake probability model using long-term fault memory. <i>Bulletin of the Seismological Society of America</i>. <a href="https://doi.org/10.1785/0120220083" rel="noopener">doi.org/10.1785/0120220083</a></li>
+          <li>Wald, D. J., y Heaton, T. H. (1994). Spatial and temporal distribution of slip for the 1992 Landers, California, earthquake. <i>Bulletin of the Seismological Society of America</i>, 84(3), 668–691.</li>
+        </ul>
+
+        <h3>9. Referencias</h3>
         <ul id="met-refs" class="referencias"></ul>
       </div>
     </section>

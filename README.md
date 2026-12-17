@@ -47,7 +47,11 @@ Con Node.js instalado:
 node tests/pruebas.js
 ```
 
-Son 86 comprobaciones: cada ecuación contra su cálculo directo, sismos conocidos (Landers 1992, Hector Mine 1999, Tohoku 2011), la CDF de BPT contra integración numérica, y la media y desviación de las simulaciones Monte Carlo.
+Son 103 comprobaciones: cada ecuación contra su cálculo directo, sismos conocidos (Landers 1992, Hector Mine 1999, Tohoku 2011), la CDF de BPT contra integración numérica, y la media y desviación de las simulaciones Monte Carlo.
+
+## Validación con casos publicados
+
+La calculadora reproduce cálculos de artículos publicados: magnitudes y tasas de la falla Pallatanga en Ecuador (Baize et al., 2020), el momento sísmico de Landers 1992 (Wald y Heaton, 1994) y probabilidades BPT de Parkfield (González et al., 2005) y de la sección Mojave de San Andreas (Neely et al., 2023). Los coeficientes de Wells y Coppersmith (1994) se compararon con sus tablas originales y los de Thingbaijam et al. (2017) con la implementación de OpenQuake. La tabla completa está en la pestaña Metodología.
 
 ## Uso local
 
