@@ -281,4 +281,38 @@ const tGR = P.magnitudDesdeTrinchera(1, { tipo: "N", apriori: "gr" }), tU = P.ma
 assert.ok(tGR.mediana < tU.mediana); ok++;
 assert.strictEqual(P.magnitudDesdeTrinchera(0, {}), null); ok++;
 
+// --- Edades calibradas ---
+assert.deepStrictEqual(P.leerEdad("1250 ± 50"), { tipo: "normal", media: 1250, sigma: 50 }); ok++;
+assert.deepStrictEqual(P.leerEdad("1250+-50"), { tipo: "normal", media: 1250, sigma: 50 }); ok++;
+assert.deepStrictEqual(P.leerEdad("1350 – 1200"), { tipo: "uniforme", min: 1200, max: 1350 }); ok++;
+assert.deepStrictEqual(P.leerEdad("1200-1400", "normal"), { tipo: "normal", media: 1300, sigma: 50 }); ok++;
+assert.deepStrictEqual(P.leerEdad("800"), { tipo: "fijo", valor: 800 }); ok++;
+assert.strictEqual(P.leerEdad("abc"), null); ok++;
+(function () { // curva de OxCal en d.C.: normal de -700 (2650 AP), σ 60
+  let txt = "";
+  for (let y = -1000; y <= -400; y += 5) txt += y + "\t" + Math.exp(-0.5 * Math.pow((y + 700) / 60, 2)) + "\n";
+  const cv = P.leerCurva(txt, "dc");
+  cerca(cv.x[0], 2350, 1e-9, "Curva: a.C./d.C. a AP");
+  const m = P.recurrenciaEdadesMonteCarlo([cv, { tipo: "fijo", valor: 5000 }], { n: 40000 });
+  cerca(m.edades[0].media, 2650, 2, "Curva: media muestreada");
+  cerca(m.edades[0].desviacion, 60, 1.5, "Curva: σ muestreada");
+})();
+(function () { // edades fijas: igual que el cálculo directo
+  const m = P.recurrenciaEdadesMonteCarlo([7800, 1200, 3400, 5100].map(v => ({ tipo: "fijo", valor: v })), { n: 100, anioRef: 2026 });
+  cerca(m.mu.mediana, 2200, 1e-9, "Edades fijas: μ");
+  cerca(m.cov.mediana, P.recurrenciaPorEventos([7800, 1200, 3400, 5100]).cov, 1e-9, "Edades fijas: CoV");
+  cerca(m.te.mediana, 1276, 1e-9, "Edades fijas: te");
+})();
+(function () { // sin traslape: μ = (más antigua − más reciente)/(n − 1), σ_μ = √(σ1² + σn²)/(n − 1)
+  const ev = [P.leerEdad("1200-1350"), P.leerEdad("3400 ± 100"), P.leerEdad("5100 ± 150"), P.leerEdad("7800 ± 200")];
+  const m = P.recurrenciaEdadesMonteCarlo(ev, { n: 50000 });
+  cerca(m.mu.media, (7800 - 1275) / 3, 2, "Edades: media de μ");
+  cerca(m.mu.desviacion, Math.sqrt(150 * 150 / 12 + 200 * 200) / 3, 1.5, "Edades: σ de μ");
+})();
+(function () { // dos edades idénticas N(1000, 100): el orden impuesto da E|Δ| = σ√2·√(2/π)
+  const m = P.recurrenciaEdadesMonteCarlo([{ tipo: "normal", media: 1000, sigma: 100 }, { tipo: "normal", media: 1000, sigma: 100 }], { n: 50000 });
+  cerca(m.mu.media, 100 * Math.SQRT2 * Math.sqrt(2 / Math.PI), 2, "Edades traslapadas: orden impuesto");
+  cerca(m.aceptacion, 0.5, 0.01, "Edades traslapadas: aceptación");
+})();
+
 console.log(`Todas las pruebas pasaron (${ok} comprobaciones).`);

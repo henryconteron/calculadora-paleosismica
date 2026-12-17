@@ -173,7 +173,7 @@
             <select id="k-tipo"><option value="N">Normal</option><option value="R">Inversa</option><option value="SS">Rumbo</option><option value="ALL">Todas</option></select>
           </label>
           <label class="campo">Variación de D/AD a lo largo de la ruptura
-            <select id="k-modelo"><option value="auto">Según el tipo de falla</option><option value="youngs">Gamma según posición (Youngs et al., 2003)</option><option value="moss">Gamma empírica de inversas (Moss et al., 2022)</option><option value="sen">Perfil medio √sen (Weldon et al., 2007)</option></select>
+            <select id="k-modelo"><option value="auto">Según el tipo de falla</option><option value="youngs">Gamma según posición (Youngs et al., 2003)</option><option value="moss">Gamma empírica de inversas (Moss et al., 2022)</option><option value="sen">Perfil medio √sen (UCERF3; Field et al., 2014)</option></select>
           </label>
           <label class="campo">Posición x/L del sitio (0 = extremo, 0.5 = centro; vacío si no se sabe)<input type="number" id="k-xl" min="0" max="0.5" step="0.05" inputmode="decimal"></label>
           <label class="campo">Distribución previa de M
@@ -263,9 +263,28 @@
 
       <div class="tarjeta">
         <h2>Intervalo de recurrencia desde eventos datados</h2>
-        <p class="nota">Edades de los eventos en años antes del presente (AP, referidos a 1950), separadas por comas, espacios o líneas.</p>
-        <label class="campo ancho">Edades (años AP)<textarea id="e-edades" rows="3" inputmode="decimal" placeholder="1200, 3400, 5100, 7800"></textarea></label>
+        <p class="nota">Una edad por línea, en años antes del presente (AP, referidos a 1950). Acepta un valor fijo (<code>1250</code>), una edad con error (<code>1250 ± 50</code>) o un rango calibrado 2σ (<code>1200-1350</code>). Si alguna edad tiene incertidumbre, el intervalo se calcula por Monte Carlo respetando el orden de los eventos.</p>
+        <label class="campo ancho">Edades (años AP)<textarea id="e-edades" rows="4" placeholder="1200-1350&#10;3400 ± 100&#10;5100 ± 150&#10;7800 ± 200"></textarea></label>
+        <div class="rejilla-entradas">
+          <label class="campo">Rangos 2σ como
+            <select id="e-rango"><option value="uniforme">Uniforme entre los límites</option><option value="normal">Normal (centro, σ = rango/4)</option></select>
+          </label>
+        </div>
+        <details class="desplegable" id="e-oxcal">
+          <summary>Agregar un evento desde una curva de OxCal</summary>
+          <p class="nota">Pega dos columnas: año y probabilidad (por ejemplo, la exportación de datos de una distribución calibrada en OxCal). La curva se agrega como un evento más, así que no lo repitas en la lista.</p>
+          <label class="campo ancho">Curva (año, probabilidad)<textarea id="e-curva" rows="4" placeholder="-1520  0.0001&#10;-1515  0.0004&#10;..."></textarea></label>
+          <div class="rejilla-entradas">
+            <label class="campo">Los años están en
+              <select id="e-escala"><option value="dc">Calendario d.C. (a.C. negativos)</option><option value="ap">Años AP (1950)</option></select>
+            </label>
+          </div>
+          <p class="nota" id="e-curva-nota"></p>
+        </details>
         <div id="e-res" class="resumen"></div>
+        <div id="e-graf" class="grafico-cont"></div>
+        <div id="e-hist" class="grafico-cont"></div>
+        <div class="tabla"><table id="e-tabla"></table></div>
         <div class="acciones"><button class="boton suave" id="e-usar" type="button" hidden>Usar en la probabilidad</button></div>
       </div>
 
@@ -331,7 +350,7 @@
 
         <p><b>Desplazamiento en trinchera</b> (Biasi y Weldon, 2006). Un desplazamiento \(d\) medido en un punto es el promedio de la ruptura por un factor \(r = D/AD\) que depende de la posición. Con la regla de Bayes:</p>
         <p class="ecuacion">\[ P(M \mid d) \propto P(M)\; P_{sup}(M) \int_0^\infty p(r)\; \mathcal{N}\!\left(\log d - \log r;\; a + bM,\; \sigma\right) dr \]</p>
-        <p>donde \(\log AD = a + bM\) con dispersión \(\sigma\) es la regresión de Wells y Coppersmith (1994, tabla 2B) para el tipo de falla (para inversas se usa la de todos los tipos), a la que se suma en cuadratura el error de medición de \(d\). \(P_{sup}(M) = e^{f}/(1+e^{f})\), \(f = -12.51 + 2.053M\), es la probabilidad de que el sismo rompa la superficie (Wells y Coppersmith, 1993, citado por Youngs et al., 2003). Para \(p(r)\) hay tres opciones: (1) gamma con forma \(e^{-0.193 + 1.628\,x/L}\) y escala \(e^{0.009 - 0.476\,x/L}\), de 11 sismos normales (Youngs et al., 2003); (2) gamma con forma 2.542 y escala 0.393 para todas las posiciones, de 25 sismos inversos y oblicuo-inversos (Moss et al., 2022); (3) el perfil medio \(\sqrt{\sin(\pi x/L)}\) normalizado a promedio 1 (Weldon et al., 2007, usado en UCERF3; Field et al., 2014), que no incluye la rugosidad del perfil. Si la posición \(x/L\) no se conoce, se promedia sobre \(x/L\) uniforme. La previa \(P(M)\) es uniforme o de Gutenberg-Richter (\(\propto 10^{-bM}\)) en el rango indicado.</p>
+        <p>donde \(\log AD = a + bM\) con dispersión \(\sigma\) es la regresión de Wells y Coppersmith (1994, tabla 2B) para el tipo de falla (para inversas se usa la de todos los tipos), a la que se suma en cuadratura el error de medición de \(d\). \(P_{sup}(M) = e^{f}/(1+e^{f})\), \(f = -12.51 + 2.053M\), es la probabilidad de que el sismo rompa la superficie (Wells y Coppersmith, 1993, citado por Youngs et al., 2003). Para \(p(r)\) hay tres opciones: (1) gamma con forma \(e^{-0.193 + 1.628\,x/L}\) y escala \(e^{0.009 - 0.476\,x/L}\), de 11 sismos normales (Youngs et al., 2003); (2) gamma con forma 2.542 y escala 0.393 para todas las posiciones, de 25 sismos inversos y oblicuo-inversos (Moss et al., 2022); (3) el perfil medio \(\sqrt{\sin(\pi x/L)}\) normalizado a promedio 1 (el modelo de deslizamiento usado en UCERF2 y UCERF3; Field et al., 2014), que no incluye la rugosidad del perfil. Si la posición \(x/L\) no se conoce, se promedia sobre \(x/L\) uniforme. La previa \(P(M)\) es uniforme o de Gutenberg-Richter (\(\propto 10^{-bM}\)) en el rango indicado.</p>
         <p>La integral se resuelve por cuadratura en \(\ln r\) y la posterior se evalúa cada 0.01 unidades de M. Los percentiles se comprobaron contra una simulación independiente de 6 millones de sismos (M de la previa, ruptura en superficie, AD de la regresión, \(r\) del modelo, y se conservan los que dan \(d\) dentro de ±0.02 en logaritmo): coinciden en ±0.01. Un solo punto restringe poco la magnitud: el resultado depende de la previa y de la M máxima, y Biasi y Weldon (2006) recomiendan combinar varios sitios. Las trincheras se suelen abrir donde el escarpe es más claro, lo que tiende a muestrear desplazamientos mayores que el promedio; el método no corrige ese sesgo.</p>
 
         <h3>2. Incertidumbre de la magnitud</h3>
@@ -357,10 +376,11 @@
         <h3>5. Intervalo de recurrencia</h3>
         <p>Desde la tasa: \(T = D_e / v\), propagado por Monte Carlo. Desde \(n\) eventos datados \(t_1 &lt; \dots &lt; t_n\) (años AP):</p>
         <p class="ecuacion">\[ \hat\mu = \frac{t_n - t_1}{n - 1}, \quad s = \sqrt{\frac{\sum_i (\Delta t_i - \hat\mu)^2}{n - 2}}, \quad \mathrm{CoV} = \frac{s}{\hat\mu}, \quad \mathrm{EE}(\hat\mu) = \frac{s}{\sqrt{n-1}} \]</p>
-        <p>El intervalo abierto desde el último evento no entra en el cálculo, y la incertidumbre de las dataciones no se propaga. Con pocos eventos, el CoV está mal restringido.</p>
+        <p>El intervalo abierto desde el último evento no entra en el cálculo. Con pocos eventos, el CoV está mal restringido.</p>
+        <p><b>Edades con incertidumbre.</b> Cada edad puede ser un valor fijo, una normal \(t \pm \sigma\), un rango calibrado 2σ (uniforme entre los límites, o normal con \(\sigma\) igual a un cuarto del rango) o una curva de probabilidad exportada de OxCal (Bronk Ramsey, 2009), que se muestrea invirtiendo su función de distribución acumulada. En cada simulación se muestrea una edad por evento y solo se conservan los juegos en que el orden coincide con el estratigráfico, \(t_1 &lt; t_2 &lt; \dots &lt; t_n\); con edades que se traslapan, esto impone el orden como restricción, de forma parecida a una secuencia en OxCal. Con cada juego se calculan \(\hat\mu\), el CoV y \(t_e = t_1 + (\text{año actual} - 1950)\). Si no hay traslape, \(\sigma_{\hat\mu} = \sqrt{\sigma_1^2 + \sigma_n^2}/(n-1)\). Las muestras de \(t_e\) pasan tal cual a la probabilidad condicional.</p>
         <p><b>Balance de momento</b> (Brune, 1968; Wesnousky, 1986). La falla acumula momento a la tasa \(\dot M_0 = c\,\mu L W v\), donde \(c \in (0, 1]\) es el acoplamiento sísmico. Si todo ese momento se libera en sismos de magnitud \(M_{max}\):</p>
         <p class="ecuacion">\[ T = \frac{M_0(M_{max})}{c\,\mu L W v}, \qquad M_0 = 10^{1.5 M_w + 9.1}, \qquad \bar D = \frac{M_0}{\mu L W} \]</p>
-        <p>\(\bar D\) es el desplazamiento promedio por evento que implica esa magnitud; sirve para contrastar con la trinchera. Las incertidumbres de \(M_{max}\), \(L\), \(W\), \(v\) y \(\mu\) se propagan por Monte Carlo. Como \(T \propto 10^{1.5 M_w}\), un error de 0.1 en Mw cambia \(T\) en un factor de 1.41. El resultado es el intervalo máximo de Mmax: si parte del momento se libera en sismos menores (distribución de Gutenberg-Richter) o de forma asísmica, la recurrencia real de Mmax es más larga.</p>
+        <p>\(\bar D\) es el desplazamiento promedio por evento que implica esa magnitud; sirve para contrastar con la trinchera. Las incertidumbres de \(M_{max}\), \(L\), \(W\), \(v\) y \(\mu\) se propagan por Monte Carlo. Como \(T \propto 10^{1.5 M_w}\), un error de 0.1 en Mw cambia \(T\) en un factor de 1.41. El resultado es el intervalo mínimo de Mmax: si parte del momento se libera en sismos menores (distribución de Gutenberg-Richter) o de forma asísmica, la recurrencia real de Mmax es más larga.</p>
 
         <h3>6. Probabilidad condicional</h3>
         <p><b>Poisson.</b> Sin memoria: la probabilidad no depende del tiempo transcurrido.</p>

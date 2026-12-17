@@ -64,6 +64,11 @@
       completa: "Ellsworth, W. L., Matthews, M. V., Nadeau, R. M., Nishenko, S. P., Reasenberg, P. A., y Simpson, R. W. (1999). A physically-based earthquake recurrence model for estimation of long-term earthquake probabilities. U.S. Geological Survey Open-File Report 99-522.",
       doi: "https://doi.org/10.3133/ofr99522"
     },
+    BR09: {
+      corta: "Bronk Ramsey (2009)",
+      completa: "Bronk Ramsey, C. (2009). Bayesian analysis of radiocarbon dates. Radiocarbon, 51(1), 337–360.",
+      doi: "https://doi.org/10.1017/S0033822200033865"
+    },
     B68: {
       corta: "Brune (1968)",
       completa: "Brune, J. N. (1968). Seismic moment, seismicity, and rate of slip along major fault zones. Journal of Geophysical Research, 73(2), 777–784.",
@@ -475,6 +480,18 @@
         return NaN;
       };
     }
+    if (dist.tipo === "curva") {
+      // Densidad tabulada (p. ej., una edad calibrada de OxCal): inversa de la CDF
+      // con interpolación lineal entre puntos.
+      var xs = dist.x, ps = dist.p, cdf = [0], tot = 0;
+      for (var i = 1; i < xs.length; i++) { tot += 0.5 * (ps[i] + ps[i - 1]) * (xs[i] - xs[i - 1]); cdf.push(tot); }
+      return function () {
+        var u = rnd() * tot, lo = 0, hi = cdf.length - 1;
+        while (hi - lo > 1) { var m = (lo + hi) >> 1; if (cdf[m] < u) lo = m; else hi = m; }
+        var w = cdf[hi] - cdf[lo];
+        return xs[lo] + (w > 0 ? (u - cdf[lo]) / w : 0.5) * (xs[hi] - xs[lo]);
+      };
+    }
     if (dist.tipo === "muestras") {
       var vals = dist.valores;
       return function () { return vals[Math.floor(rnd() * vals.length)]; };
@@ -488,6 +505,11 @@
     if (d.tipo === "normal") return esPositivo(d.media) && (!esNumero(d.sigma) || d.sigma >= 0);
     if (d.tipo === "fijo") return esPositivo(d.valor);
     if (d.tipo === "muestras") return Array.isArray(d.valores) && d.valores.length > 0;
+    if (d.tipo === "curva") {
+      if (!Array.isArray(d.x) || !Array.isArray(d.p) || d.x.length < 2 || d.x.length !== d.p.length) return false;
+      for (var i = 1; i < d.x.length; i++) if (!(d.x[i] > d.x[i - 1])) return false;
+      return d.p.every(function (v) { return v >= 0; }) && d.p.some(function (v) { return v > 0; });
+    }
     return false;
   }
   function percentil(ordenado, p) {
@@ -790,7 +812,7 @@
   //   "youngs": gamma con forma y escala según x/L (Youngs et al., 2003; fallas normales):
   //             a = exp(−0.193 + 1.628 x/L), b = exp(0.009 − 0.476 x/L), 0 ≤ x/L ≤ 0.5.
   //   "moss":   gamma con forma 2.542 y escala 0.3934, todas las posiciones (Moss et al., 2022; inversas).
-  //   "sen":    perfil medio √sen(πx/L) normalizado a promedio 1 (Weldon et al., 2007, en Field et al., 2014).
+  //   "sen":    perfil medio √sen(πx/L) normalizado a promedio 1 (UCERF2 y UCERF3; Field et al., 2014).
   // Si no se da x/L, se promedia sobre x/L uniforme (posición desconocida).
   function lnGamma(z) { // Lanczos, g = 7
     var c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
@@ -884,6 +906,83 @@
     };
   }
 
+  // ===========================================================================
+  // Edades calibradas: recurrencia con incertidumbre de las dataciones
+  // ===========================================================================
+  // Lee una curva de probabilidad pegada (dos columnas: año y probabilidad), por
+  // ejemplo exportada de OxCal. escala "ap": años AP; "dc": años calendario d.C.
+  // (a.C. negativos), que se pasan a AP con AP = 1950 − año.
+  function leerCurva(texto, escala) {
+    var pts = leerPerfil(texto).map(function (q) { return [escala === "dc" ? 1950 - q[0] : q[0], q[1]]; });
+    pts.sort(function (a, b) { return a[0] - b[0]; });
+    var x = [], p = [];
+    pts.forEach(function (q) {
+      if (x.length && q[0] === x[x.length - 1]) { p[p.length - 1] = Math.max(p[p.length - 1], q[1]); return; }
+      x.push(q[0]); p.push(Math.max(0, q[1]));
+    });
+    var d = { tipo: "curva", x: x, p: p };
+    return validarDist(d) ? d : null;
+  }
+  // Interpreta una línea de edad: "1250", "1250 ± 50", "1250+-50", "1200-1350", "1200 – 1350", "1200 a 1350".
+  // modoRango: "uniforme" (el rango 2σ como uniforme) o "normal" (media al centro, σ = rango/4).
+  function leerEdad(txt, modoRango) {
+    var t = String(txt).trim();
+    if (!t) return null;
+    var m = t.match(/^(\d+(?:\.\d+)?)\s*(?:±|\+\/?-)\s*(\d+(?:\.\d+)?)$/);
+    if (m) { var mu = +m[1], sd = +m[2]; return mu > 0 ? (sd > 0 ? { tipo: "normal", media: mu, sigma: sd } : { tipo: "fijo", valor: mu }) : null; }
+    m = t.match(/^(\d+(?:\.\d+)?)\s*(?:-|–|—|a)\s*(\d+(?:\.\d+)?)$/);
+    if (m) {
+      var a = Math.min(+m[1], +m[2]), b = Math.max(+m[1], +m[2]);
+      if (!(b > a)) return a > 0 ? { tipo: "fijo", valor: a } : null;
+      return modoRango === "normal" ? { tipo: "normal", media: (a + b) / 2, sigma: (b - a) / 4 } : { tipo: "uniforme", min: a, max: b };
+    }
+    m = t.match(/^(\d+(?:\.\d+)?)$/);
+    if (m && +m[1] > 0) return { tipo: "fijo", valor: +m[1] };
+    return null;
+  }
+  function centroDist(d) {
+    if (d.tipo === "uniforme") return (d.min + d.max) / 2;
+    if (d.tipo === "normal") return d.media;
+    if (d.tipo === "curva") { var s0 = 0, s1 = 0; for (var i = 1; i < d.x.length; i++) { var w = 0.5 * (d.p[i] + d.p[i - 1]) * (d.x[i] - d.x[i - 1]); s0 += w; s1 += w * 0.5 * (d.x[i] + d.x[i - 1]); } return s1 / s0; }
+    return d.valor;
+  }
+  // Monte Carlo de la recurrencia: muestrea cada edad, conserva solo los juegos que
+  // respetan el orden estratigráfico (rechazo, equivalente a una secuencia ordenada)
+  // y calcula μ = (más antigua − más reciente)/(n − 1), el CoV de los intervalos y
+  // los años transcurridos desde el último evento hasta anioRef.
+  function recurrenciaEdadesMonteCarlo(eventos, opciones) {
+    opciones = opciones || {};
+    var ev = (eventos || []).filter(validarDist);
+    if (ev.length < 2 || ev.length !== (eventos || []).length) return null;
+    ev = ev.slice().sort(function (a, b) { return centroDist(a) - centroDist(b); });
+    var n = opciones.n || 20000, anio = opciones.anioRef || 2026, rnd = generador(opciones.semilla || 1950);
+    var sm = ev.map(function (d) { return muestreador(d, rnd); });
+    var mus = [], covs = [], tes = [], ints = ev.slice(1).map(function () { return []; }), edades = ev.map(function () { return []; });
+    var intentos = 0, maxIntentos = n * 200;
+    while (mus.length < n && intentos < maxIntentos) {
+      intentos++;
+      var e = sm.map(function (f) { return f(); }), ok = true;
+      for (var i = 1; i < e.length; i++) if (!(e[i] > e[i - 1])) { ok = false; break; }
+      if (!ok || !(e[0] > 0)) continue;
+      var mu = (e[e.length - 1] - e[0]) / (e.length - 1);
+      mus.push(mu);
+      tes.push(e[0] + (anio - 1950));
+      for (var k = 1; k < e.length; k++) ints[k - 1].push(e[k] - e[k - 1]);
+      e.forEach(function (x, j) { edades[j].push(x); });
+      if (e.length >= 3) {
+        var s2 = 0;
+        for (var j = 1; j < e.length; j++) { var dlt = e[j] - e[j - 1] - mu; s2 += dlt * dlt; }
+        covs.push(Math.sqrt(s2 / (e.length - 2)) / mu);
+      }
+    }
+    if (!mus.length) return { error: "Ninguna simulación respeta el orden de los eventos: revisa que las edades no se traslapen por completo." };
+    return {
+      n: mus.length, aceptacion: mus.length / intentos, eventos: ev.length,
+      mu: resumen(mus), cov: covs.length ? resumen(covs) : null, te: resumen(tes),
+      muestrasTe: tes, intervalos: ints.map(resumen), edades: edades.map(resumen)
+    };
+  }
+
   // Probabilidad con incertidumbre: Monte Carlo sobre μ, α y te (años desde el
   // último evento). Cada muestra da una probabilidad BPT y una de Poisson; se
   // reporta la distribución de esas probabilidades. La media de la distribución
@@ -974,6 +1073,7 @@
     ajusteLineal: ajusteLineal, netoDesdeSeparacion: netoDesdeSeparacion,
     analizarEscarpe: analizarEscarpe, leerPerfil: leerPerfil,
     lnGamma: lnGamma, gammaPdf: gammaPdf, probRupturaSuperficial: probRupturaSuperficial,
-    verosimilitudTrinchera: verosimilitudTrinchera, magnitudDesdeTrinchera: magnitudDesdeTrinchera
+    verosimilitudTrinchera: verosimilitudTrinchera, magnitudDesdeTrinchera: magnitudDesdeTrinchera,
+    leerCurva: leerCurva, leerEdad: leerEdad, recurrenciaEdadesMonteCarlo: recurrenciaEdadesMonteCarlo
   };
 });

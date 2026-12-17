@@ -483,7 +483,7 @@
   // ---------------------------------------------------------------------------
   // Magnitud desde un desplazamiento en trinchera
   // ---------------------------------------------------------------------------
-  var NOMBRE_MODELO = { youngs: "gamma según posición (Youngs et al., 2003)", moss: "gamma empírica de inversas (Moss et al., 2022)", sen: "perfil medio √sen (Weldon et al., 2007)" };
+  var NOMBRE_MODELO = { youngs: "gamma según posición (Youngs et al., 2003)", moss: "gamma empírica de inversas (Moss et al., 2022)", sen: "perfil medio √sen (UCERF3; Field et al., 2014)" };
   function calcTrinchera() {
     var d = num("k-d"), sd = num("k-d-s"), tipo = $("k-tipo").value, xl = num("k-xl");
     var mmin = num("k-mmin"), mmax = num("k-mmax");
@@ -599,32 +599,113 @@
   });
 
   var ultimosEventos = null;
-  function calcEventos() {
-    var txt = $("e-edades").value.trim();
-    var edades = txt ? txt.split(/[\s;,]+/).map(function (x) { return parseFloat(x); }) : [];
-    var malas = edades.filter(function (x) { return !(x > 0); }).length;
-    var r = P.recurrenciaPorEventos(edades.filter(function (x) { return x > 0; }));
-    ultimosEventos = r;
-    $("e-usar").hidden = !r;
-    if (!r) { $("e-res").innerHTML = txt ? "<p class='error'>Necesitas al menos dos edades positivas.</p>" : ""; return; }
-    var html = "<div class='cifras'>" +
-      "<div class='cifra'><span>Intervalo medio μ</span><b>" + Math.round(r.media) + " <small>años</small></b></div>" +
-      "<div class='cifra'><span>Desviación estándar</span><b>" + (r.desviacion !== null ? Math.round(r.desviacion) : "—") + "</b></div>" +
-      "<div class='cifra'><span>CoV</span><b>" + f(r.cov, 2) + "</b></div>" +
-      "<div class='cifra'><span>Error de la media</span><b>" + (r.errorMedia !== null ? "± " + Math.round(r.errorMedia) : "—") + "</b></div>" +
-      "</div><p class='nota'>" + r.n + " eventos, intervalos: " + r.intervalos.join(", ") + " años. " +
-      "Último evento: " + r.ultimo + " años AP, es decir " + (r.ultimo + ANIO - 1950) + " años antes de " + ANIO + " (" + f((r.ultimo + ANIO - 1950) / r.media, 2) + " veces μ)." +
-      (r.cov !== null ? " CoV menor que 1 sugiere comportamiento cuasiperiódico; cercano a 1, aleatorio; mayor que 1, agrupado." : "") +
-      (r.n < 5 ? " Con menos de 5 eventos, el CoV está muy mal restringido." : "") + "</p>";
-    if (malas) html += "<p class='error'>Se ignoraron " + malas + " valores que no son números positivos.</p>";
-    $("e-res").innerHTML = html;
+  // Una edad por línea; una línea con comas o espacios entre números simples
+  // se separa en varias (formato de la versión anterior: "1200, 3400, 5100").
+  function leerEdades(txt, modo) {
+    var ev = [], malas = [];
+    txt.split(/[\n;]+/).forEach(function (linea) {
+      linea.split(",").forEach(function (pieza) {
+        pieza = pieza.trim();
+        if (!pieza) return;
+        var d = P.leerEdad(pieza, modo);
+        if (d) { ev.push(d); return; }
+        var partes = pieza.split(/\s+/), ds = partes.map(function (x) { return P.leerEdad(x, modo); });
+        if (partes.length > 1 && ds.every(Boolean)) ev.push.apply(ev, ds);
+        else malas.push(pieza);
+      });
+    });
+    return { eventos: ev, malas: malas };
   }
-  escuchar(["e-edades"], demorar(calcEventos, 150));
+  function textoEdad(d) {
+    if (d.tipo === "uniforme") return Math.round(d.min) + "–" + Math.round(d.max);
+    if (d.tipo === "normal") return Math.round(d.media) + " ± " + Math.round(d.sigma);
+    if (d.tipo === "curva") return "curva OxCal";
+    return String(Math.round(d.valor));
+  }
+  var CLASES_EV = ["s-WC94", "s-TMG17", "s-L10", "s-HB02", "s-BPT", "s-POI"];
+  function calcEventos() {
+    var txt = $("e-edades").value.trim(), modo = $("e-rango").value;
+    var lec = leerEdades(txt, modo), eventos = lec.eventos.slice();
+    var tCurva = $("e-curva").value.trim(), curva = null;
+    if (tCurva) {
+      curva = P.leerCurva(tCurva, $("e-escala").value);
+      $("e-curva-nota").innerHTML = curva ? "Curva leída: " + curva.x.length + " puntos, de " + Math.round(curva.x[0]) + " a " + Math.round(curva.x[curva.x.length - 1]) + " años AP." : "<span class='error'>No pude leer la curva: hacen falta al menos dos filas con año y probabilidad.</span>";
+      if (curva) eventos.push(curva);
+    } else $("e-curva-nota").textContent = "";
+    ultimosEventos = null; $("e-usar").hidden = true;
+    ["e-graf", "e-hist"].forEach(function (id) { $(id).innerHTML = ""; });
+    $("e-tabla").innerHTML = "";
+    var aviso = lec.malas.length ? "<p class='error'>No entendí: " + lec.malas.map(esc).join(", ") + ".</p>" : "";
+    if (eventos.length < 2) { $("e-res").innerHTML = txt || tCurva ? "<p class='error'>Necesitas al menos dos eventos.</p>" + aviso : ""; return; }
+    var conInc = eventos.some(function (d) { return d.tipo !== "fijo"; });
+    if (!conInc) {
+      var r = P.recurrenciaPorEventos(eventos.map(function (d) { return d.valor; }));
+      ultimosEventos = { fijo: r };
+      $("e-usar").hidden = false;
+      $("e-res").innerHTML = "<div class='cifras'>" +
+        "<div class='cifra'><span>Intervalo medio μ</span><b>" + Math.round(r.media) + " <small>años</small></b></div>" +
+        "<div class='cifra'><span>Desviación estándar</span><b>" + (r.desviacion !== null ? Math.round(r.desviacion) : "—") + "</b></div>" +
+        "<div class='cifra'><span>CoV</span><b>" + f(r.cov, 2) + "</b></div>" +
+        "<div class='cifra'><span>Error de la media</span><b>" + (r.errorMedia !== null ? "± " + Math.round(r.errorMedia) : "—") + "</b></div>" +
+        "</div><p class='nota'>" + r.n + " eventos, intervalos: " + r.intervalos.join(", ") + " años. " +
+        "Último evento: " + r.ultimo + " años AP, es decir " + (r.ultimo + ANIO - 1950) + " años antes de " + ANIO + " (" + f((r.ultimo + ANIO - 1950) / r.media, 2) + " veces μ)." +
+        (r.cov !== null ? " CoV menor que 1 sugiere comportamiento cuasiperiódico; cercano a 1, aleatorio; mayor que 1, agrupado." : "") +
+        (r.n < 5 ? " Con menos de 5 eventos, el CoV está muy mal restringido." : "") + "</p>" + aviso;
+      return;
+    }
+    var m = P.recurrenciaEdadesMonteCarlo(eventos, { n: 20000, semilla: 1950, anioRef: ANIO });
+    if (!m || m.error) { $("e-res").innerHTML = "<p class='error'>" + esc(m ? m.error : "Revisa las edades.") + "</p>" + aviso; return; }
+    ultimosEventos = { mc: m };
+    $("e-usar").hidden = false;
+    var html = "<div class='cifras'>" +
+      "<div class='cifra destacada'><span>Intervalo medio μ (mediana)</span><b>" + Math.round(m.mu.mediana) + " <small>años</small></b></div>" +
+      "<div class='cifra'><span>μ, intervalo 95 %</span><b>" + Math.round(m.mu.p025) + " – " + Math.round(m.mu.p975) + "</b></div>" +
+      "<div class='cifra'><span>CoV (mediana)</span><b>" + (m.cov ? f(m.cov.mediana, 2) : "—") + "</b></div>" +
+      "<div class='cifra'><span>Desde el último evento</span><b>" + Math.round(m.te.mediana) + " <small>años</small></b></div>" +
+      "</div><p class='nota'>" + m.eventos + " eventos, " + m.n + " simulaciones que respetan el orden estratigráfico" +
+      (m.aceptacion < 0.999 ? " (se descartó el " + f(100 * (1 - m.aceptacion), 1) + " % por edades traslapadas)" : "") +
+      ". μ = (evento más antiguo − más reciente)/(n − 1); te se cuenta hasta " + ANIO + "." +
+      (m.eventos < 5 ? " Con menos de 5 eventos, el CoV está muy mal restringido." : "") + "</p>";
+    if (m.aceptacion < 0.05) html += "<p class='aviso'>Menos del 5 % de las simulaciones respetan el orden: las edades se traslapan mucho y el resultado depende del orden que asumes.</p>";
+    $("e-res").innerHTML = html + aviso;
+    // Densidad de cada edad tal como entra en la simulación (ya ordenada)
+    var lo = Infinity, hi = -Infinity;
+    m.edades.forEach(function (r) { lo = Math.min(lo, P.percentil(r.ordenado, 0.001)); hi = Math.max(hi, P.percentil(r.ordenado, 0.999)); });
+    var pad = (hi - lo) * 0.04;
+    G.curvas($("e-graf"), m.edades.map(function (r, i) {
+      var bins = P.histograma(r.ordenado, 80, lo - pad, hi + pad);
+      return { etiqueta: "Evento " + (i + 1), puntos: bins.map(function (b) { return [(b.x0 + b.x1) / 2, b.densidad]; }), clase: CLASES_EV[i % CLASES_EV.length] };
+    }), { titulo: "Edades de los eventos (con el orden impuesto)", etqX: "Edad (años AP)", etqY: "Densidad", dominioX: [lo - pad, hi + pad] });
+    histogramaMC($("e-hist"), m.mu, "Intervalo medio de recurrencia (años)");
+    var ord = eventos.slice().sort(function (a, b) { return centro(a) - centro(b); });
+    $("e-tabla").innerHTML = "<caption>Evento 1 es el más reciente. Las edades simuladas ya respetan el orden.</caption>" +
+      tabla(["Evento", "Entrada (años AP)", "Mediana simulada", "Intervalo 95 %", "Intervalo al siguiente (mediana)"], m.edades.map(function (r, i) {
+        return [String(i + 1), textoEdad(ord[i]), String(Math.round(r.mediana)), Math.round(r.p025) + " – " + Math.round(r.p975), i < m.intervalos.length ? String(Math.round(m.intervalos[i].mediana)) : "—"];
+      }));
+  }
+  function centro(d) {
+    if (d.tipo === "uniforme") return (d.min + d.max) / 2;
+    if (d.tipo === "normal") return d.media;
+    if (d.tipo === "curva") { var s0 = 0, s1 = 0; for (var i = 1; i < d.x.length; i++) { var w = 0.5 * (d.p[i] + d.p[i - 1]) * (d.x[i] - d.x[i - 1]); s0 += w; s1 += w * 0.5 * (d.x[i] + d.x[i - 1]); } return s1 / s0; }
+    return d.valor;
+  }
+  escuchar(["e-edades", "e-curva"], demorar(calcEventos, 200));
+  escuchar(["e-rango", "e-escala"], calcEventos);
   $("e-usar").addEventListener("click", function () {
-    var r = ultimosEventos;
-    if (!r) return;
-    $("p-mu").value = Math.round(r.media);
-    $("p-modo").value = "ap"; $("p-te").value = r.ultimo;
+    var u = ultimosEventos;
+    if (!u) return;
+    if (u.fijo) {
+      muestrasTe = null;
+      $("p-mu").value = Math.round(u.fijo.media);
+      $("p-modo").value = "ap"; $("p-te").value = u.fijo.ultimo;
+    } else {
+      var m = u.mc;
+      muestrasTe = m.muestrasTe;
+      $("p-mu").value = Math.round(m.mu.mediana);
+      $("p-mu-s").value = Math.round((m.mu.p84 - m.mu.p16) / 2);
+      $("p-modo").value = "te"; $("p-te").value = Math.round(m.te.mediana);
+      $("p-inc").open = true;
+    }
     actualizarModo();
     calcProbabilidad();
     $("p-mu").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -706,7 +787,7 @@
     var dMu = smu > 0 ? { tipo: "normal", media: mu, sigma: smu } : { tipo: "fijo", valor: mu };
     var dAl = sal > 0 ? { tipo: "normal", media: alfa, sigma: sal } : { tipo: "fijo", valor: alfa };
     var dTe = muestrasTe ? { tipo: "muestras", valores: muestrasTe } : (ste > 0 ? { tipo: "normal", media: te, sigma: ste } : { tipo: "fijo", valor: te > 0 ? te : 1e-9 });
-    $("p-te-fuente").textContent = muestrasTe ? "El último evento usa las " + muestrasTe.length + " muestras de la edad calibrada (el campo ± 1σ del último evento se ignora)." : "";
+    $("p-te-fuente").textContent = muestrasTe ? "El último evento usa las " + muestrasTe.length + " muestras de las edades datadas. Si editas el último evento o su ± 1σ, se dejan de usar." : "";
     ultimaProbMC = null;
     if (!(smu > 0 || sal > 0 || ste > 0 || muestrasTe)) { $("p-mc").innerHTML = "<p class='nota'>Escribe al menos una incertidumbre para simular.</p>"; $("p-mc-hist").innerHTML = ""; return; }
     var r = P.probabilidadMonteCarlo(dMu, dAl, dTe, dt, { n: 50000, semilla: 2026 });
@@ -722,6 +803,7 @@
       "</div><p class='nota'>N = " + b.n + (r.descartadas ? " (" + r.descartadas + " muestras descartadas)" : "") + ".</p>";
     histogramaMC($("p-mc-hist"), escalar(b, 100), "Probabilidad BPT (%)");
   }
+  ["p-te", "p-modo", "p-te-s"].forEach(function (id) { $(id).addEventListener("input", function () { muestrasTe = null; }); $(id).addEventListener("change", function () { muestrasTe = null; }); });
   escuchar(["p-mu-s", "p-alfa-s", "p-te-s"], demorar(calcProbabilidad, 150));
   escuchar(["p-mu", "p-alfa", "p-modo", "p-te", "p-dt"], demorar(calcProbabilidad, 120));
   $("p-copiar").addEventListener("click", function () {
