@@ -163,6 +163,32 @@
         <div id="s-graf" class="grafico-cont"></div>
         <div class="acciones"><button class="boton suave" id="s-usar" type="button" hidden>Usar el desplazamiento neto en la tasa</button></div>
       </div>
+
+      <div class="tarjeta">
+        <h2>Magnitud desde un desplazamiento en trinchera</h2>
+        <p class="nota">Un desplazamiento medido en un punto no es el promedio de la ruptura: depende de dónde cayó la trinchera. Siguiendo a Biasi y Weldon (2006), la magnitud se estima con probabilidad bayesiana, combinando la relación AD–M, la variación del desplazamiento a lo largo de la ruptura y la probabilidad de que el sismo rompa la superficie.</p>
+        <div class="rejilla-entradas">
+          <div class="campo-doble"><span>Desplazamiento por evento d (m)</span><input type="number" id="k-d" min="0" step="any" inputmode="decimal"><input type="number" id="k-d-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de d"></div>
+          <label class="campo">Tipo de falla
+            <select id="k-tipo"><option value="N">Normal</option><option value="R">Inversa</option><option value="SS">Rumbo</option><option value="ALL">Todas</option></select>
+          </label>
+          <label class="campo">Variación de D/AD a lo largo de la ruptura
+            <select id="k-modelo"><option value="auto">Según el tipo de falla</option><option value="youngs">Gamma según posición (Youngs et al., 2003)</option><option value="moss">Gamma empírica de inversas (Moss et al., 2022)</option><option value="sen">Perfil medio √sen (Weldon et al., 2007)</option></select>
+          </label>
+          <label class="campo">Posición x/L del sitio (0 = extremo, 0.5 = centro; vacío si no se sabe)<input type="number" id="k-xl" min="0" max="0.5" step="0.05" inputmode="decimal"></label>
+          <label class="campo">Distribución previa de M
+            <select id="k-apriori"><option value="uniforme">Uniforme</option><option value="gr">Gutenberg-Richter</option></select>
+          </label>
+          <label class="campo">Valor b<input type="number" id="k-b" min="0" step="0.1" inputmode="decimal" value="1"></label>
+          <div class="campo-doble"><span>Rango de M (mín – máx)</span><input type="number" id="k-mmin" step="0.1" inputmode="decimal" value="5.5" aria-label="M mínima"><input type="number" id="k-mmax" step="0.1" inputmode="decimal" value="8.2" aria-label="M máxima"></div>
+          <label class="campo">Probabilidad de ruptura en superficie
+            <select id="k-rup"><option value="si">Incluir (Wells y Coppersmith, 1993)</option><option value="no">No incluir</option></select>
+          </label>
+        </div>
+        <div id="k-res" class="resumen"></div>
+        <div id="k-graf" class="grafico-cont"></div>
+        <div class="tabla"><table id="k-comp"></table></div>
+      </div>
     </section>
 
     <!-- ================= TASA ================= -->
@@ -302,6 +328,11 @@
         <p><b>Hanks y Bakun (2002).</b> Modelo bilineal de magnitud contra área para grandes sismos continentales de rumbo:</p>
         <p class="ecuacion">\[ M = \begin{cases} \log_{10} A + 3.98 & A \le 537\ \text{km}^2 \\ \tfrac{4}{3}\log_{10} A + 3.07 & A > 537\ \text{km}^2 \end{cases} \]</p>
         <p>El cambio de pendiente refleja la saturación del ancho de ruptura en el espesor sismogénico. Las dos ramas coinciden en \(M \approx 6.71\).</p>
+
+        <p><b>Desplazamiento en trinchera</b> (Biasi y Weldon, 2006). Un desplazamiento \(d\) medido en un punto es el promedio de la ruptura por un factor \(r = D/AD\) que depende de la posición. Con la regla de Bayes:</p>
+        <p class="ecuacion">\[ P(M \mid d) \propto P(M)\; P_{sup}(M) \int_0^\infty p(r)\; \mathcal{N}\!\left(\log d - \log r;\; a + bM,\; \sigma\right) dr \]</p>
+        <p>donde \(\log AD = a + bM\) con dispersión \(\sigma\) es la regresión de Wells y Coppersmith (1994, tabla 2B) para el tipo de falla (para inversas se usa la de todos los tipos), a la que se suma en cuadratura el error de medición de \(d\). \(P_{sup}(M) = e^{f}/(1+e^{f})\), \(f = -12.51 + 2.053M\), es la probabilidad de que el sismo rompa la superficie (Wells y Coppersmith, 1993, citado por Youngs et al., 2003). Para \(p(r)\) hay tres opciones: (1) gamma con forma \(e^{-0.193 + 1.628\,x/L}\) y escala \(e^{0.009 - 0.476\,x/L}\), de 11 sismos normales (Youngs et al., 2003); (2) gamma con forma 2.542 y escala 0.393 para todas las posiciones, de 25 sismos inversos y oblicuo-inversos (Moss et al., 2022); (3) el perfil medio \(\sqrt{\sin(\pi x/L)}\) normalizado a promedio 1 (Weldon et al., 2007, usado en UCERF3; Field et al., 2014), que no incluye la rugosidad del perfil. Si la posición \(x/L\) no se conoce, se promedia sobre \(x/L\) uniforme. La previa \(P(M)\) es uniforme o de Gutenberg-Richter (\(\propto 10^{-bM}\)) en el rango indicado.</p>
+        <p>La integral se resuelve por cuadratura en \(\ln r\) y la posterior se evalúa cada 0.01 unidades de M. Los percentiles se comprobaron contra una simulación independiente de 6 millones de sismos (M de la previa, ruptura en superficie, AD de la regresión, \(r\) del modelo, y se conservan los que dan \(d\) dentro de ±0.02 en logaritmo): coinciden en ±0.01. Un solo punto restringe poco la magnitud: el resultado depende de la previa y de la M máxima, y Biasi y Weldon (2006) recomiendan combinar varios sitios. Las trincheras se suelen abrir donde el escarpe es más claro, lo que tiende a muestrear desplazamientos mayores que el promedio; el método no corrige ese sesgo.</p>
 
         <h3>2. Incertidumbre de la magnitud</h3>
         <p>Para una relación \(M = a + k\log_{10} X\) y una medición \(X \pm \sigma_X\), la incertidumbre de la entrada se propaga a primer orden y se combina con la dispersión de la regresión suponiendo independencia:</p>

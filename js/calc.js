@@ -79,6 +79,30 @@
       completa: "Caskey, S. J. (1995). Geometric relations of dip slip to a faulted ground surface: new nomograms for estimating components of fault displacement. Journal of Structural Geology, 17, 1197–1202.",
       doi: "https://doi.org/10.1016/0191-8141(95)00023-7"
     },
+    BW06: {
+      corta: "Biasi y Weldon (2006)",
+      completa: "Biasi, G. P., y Weldon, R. J., II (2006). Estimating surface rupture length and magnitude of paleoearthquakes from point measurements of rupture displacement. Bulletin of the Seismological Society of America, 96(5), 1612–1623.",
+      doi: "https://doi.org/10.1785/0120040172"
+    },
+    Y03: {
+      corta: "Youngs et al. (2003)",
+      completa: "Youngs, R. R., Arabasz, W. J., Anderson, R. E., Ramelli, A. R., Ake, J. P., Slemmons, D. B., et al. (2003). A methodology for probabilistic fault displacement hazard analysis (PFDHA). Earthquake Spectra, 19(1), 191–219.",
+      doi: "https://doi.org/10.1193/1.1542891"
+    },
+    M22: {
+      corta: "Moss et al. (2022)",
+      completa: "Moss, R. E. S., Thompson, S. C., Kuo, C.-H., Younesi, K., y Baumont, D. (2022). Reverse fault PFDHA. Informe GIRS-2022-05, B. John Garrick Institute for the Risk Sciences, University of California, Los Angeles.",
+      doi: "https://doi.org/10.34948/N3F595"
+    },
+    F14: {
+      corta: "Field et al. (2014)",
+      completa: "Field, E. H., Arrowsmith, R. J., Biasi, G. P., Bird, P., Dawson, T. E., Felzer, K. R., et al. (2014). Uniform California Earthquake Rupture Forecast, version 3 (UCERF3): The time-independent model. Bulletin of the Seismological Society of America, 104(3), 1122–1180.",
+      doi: "https://doi.org/10.1785/0120130164"
+    },
+    WC93: {
+      corta: "Wells y Coppersmith (1993)",
+      completa: "Wells, D. L., y Coppersmith, K. J. (1993). Likelihood of surface rupture as a function of magnitude. Seismological Research Letters, 64(1), 54."
+    },
     ZF09: {
       corta: "Zechar y Frankel (2009)",
       completa: "Zechar, J. D., y Frankel, K. L. (2009). Incorporating and reporting uncertainties in fault slip rates. Journal of Geophysical Research: Solid Earth, 114.",
@@ -755,6 +779,111 @@
     return pts;
   }
 
+  // ===========================================================================
+  // Magnitud desde un desplazamiento puntual en trinchera (Biasi y Weldon, 2006)
+  // ===========================================================================
+  // Un desplazamiento medido en un punto, d, es el desplazamiento promedio de la
+  // ruptura (AD) por un factor r = D/AD que depende de dónde cayó la trinchera:
+  //   d = AD · r,  log AD | M ~ N(a + b·M, σ)  (Wells y Coppersmith, 1994, tabla 2B)
+  //   P(M | d) ∝ P(M) · P(ruptura | M) · ∫ p(r) · N(log d − log r; a + b·M, σ) dr
+  // Modelos para r = D/AD:
+  //   "youngs": gamma con forma y escala según x/L (Youngs et al., 2003; fallas normales):
+  //             a = exp(−0.193 + 1.628 x/L), b = exp(0.009 − 0.476 x/L), 0 ≤ x/L ≤ 0.5.
+  //   "moss":   gamma con forma 2.542 y escala 0.3934, todas las posiciones (Moss et al., 2022; inversas).
+  //   "sen":    perfil medio √sen(πx/L) normalizado a promedio 1 (Weldon et al., 2007, en Field et al., 2014).
+  // Si no se da x/L, se promedia sobre x/L uniforme (posición desconocida).
+  function lnGamma(z) { // Lanczos, g = 7
+    var c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+      -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lnGamma(1 - z);
+    z -= 1;
+    var x = c[0];
+    for (var i = 1; i < 9; i++) x += c[i] / (z + i);
+    var t = z + 7.5;
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+  }
+  function gammaPdf(x, forma, escala) {
+    if (!(x > 0)) return 0;
+    return Math.exp((forma - 1) * Math.log(x) - x / escala - lnGamma(forma) - forma * Math.log(escala));
+  }
+  var MEDIA_RAIZ_SEN = 0.7627597635; // ∫₀¹ √sen(πu) du
+  function probRupturaSuperficial(M) { // Wells y Coppersmith (1993), 276 sismos
+    var f = -12.51 + 2.053 * M;
+    return 1 / (1 + Math.exp(-f));
+  }
+  // Densidad de log10 d para un M dado (la constante común a todos los M se omite).
+  function verosimilitudTrinchera(logd, M, coef, sigma, modelo, xL) {
+    var mu = coef.a + coef.b * M, k = 1 / (2 * sigma * sigma);
+    function normalLog(logr) { var e = logd - logr - mu; return Math.exp(-e * e * k); }
+    var posiciones = esNumero(xL) ? [Math.min(0.5, Math.max(0, xL))] : null;
+    var nx = 40, total = 0;
+    if (modelo === "sen") {
+      // r(u) = √sen(πu)/0.76276; posición u en (0, 0.5] por simetría.
+      var us = posiciones || Array.from({ length: 400 }, function (_, i) { return 0.5 * (i + 0.5) / 400; });
+      us.forEach(function (u) { total += normalLog(log10(Math.sqrt(Math.sin(Math.PI * Math.max(u, 1e-6))) / MEDIA_RAIZ_SEN)); });
+      return total / us.length;
+    }
+    // Gamma: integración en ln r (de 1e-4 a 20), regla del trapecio.
+    var pos = modelo === "youngs" ? (posiciones || Array.from({ length: nx }, function (_, i) { return 0.5 * (i + 0.5) / nx; })) : [null];
+    var nr = 500, l0 = Math.log(1e-4), l1 = Math.log(20), h = (l1 - l0) / (nr - 1);
+    pos.forEach(function (x) {
+      var forma = 2.54199, escala = 0.393391;
+      if (modelo === "youngs") { forma = Math.exp(-0.193 + 1.628 * x); escala = Math.exp(0.009 - 0.476 * x); }
+      var suma = 0;
+      for (var i = 0; i < nr; i++) {
+        var lr = l0 + i * h, r = Math.exp(lr);
+        var w = (i === 0 || i === nr - 1) ? 0.5 : 1;
+        suma += w * gammaPdf(r, forma, escala) * r * normalLog(lr / Math.LN10);
+      }
+      total += suma * h;
+    });
+    return total / pos.length;
+  }
+  // opciones: { tipo: "SS"|"R"|"N"|"ALL", modelo, xL, sigmaD (m), apriori: "uniforme"|"gr",
+  //             bGR, Mmin, Mmax, ruptura: true|false }
+  function magnitudDesdeTrinchera(d, opciones) {
+    opciones = opciones || {};
+    if (!esPositivo(d)) return null;
+    var tipo = opciones.tipo || "ALL";
+    var tipoAD = tipo === "R" ? "ALL" : tipo;   // AD–M para inversas no es significativa en WC94
+    var coef = WC94_X.AD[tipoAD] || WC94_X.AD.ALL;
+    var modelo = opciones.modelo || (tipo === "R" ? "moss" : tipo === "N" ? "youngs" : "sen");
+    var sMed = esPositivo(opciones.sigmaD) ? opciones.sigmaD / (d * Math.LN10) : 0;
+    var sigma = Math.sqrt(coef.s * coef.s + sMed * sMed);
+    var Mmin = esNumero(opciones.Mmin) ? opciones.Mmin : 5.5, Mmax = esNumero(opciones.Mmax) ? opciones.Mmax : 8.2;
+    if (!(Mmax > Mmin)) return null;
+    var bGR = esPositivo(opciones.bGR) ? opciones.bGR : 1;
+    var paso = 0.01, Ms = [], post = [], suma = 0, logd = log10(d);
+    for (var M = Mmin; M <= Mmax + 1e-9; M += paso) {
+      var pr = opciones.apriori === "gr" ? Math.pow(10, -bGR * (M - Mmin)) : 1;
+      if (opciones.ruptura !== false) pr *= probRupturaSuperficial(M);
+      var v = pr * verosimilitudTrinchera(logd, M, coef, sigma, modelo, opciones.xL);
+      Ms.push(M); post.push(v); suma += v;
+    }
+    if (!(suma > 0)) return null;
+    var cdf = [], acc = 0, iModa = 0;
+    for (var i = 0; i < post.length; i++) {
+      post[i] /= suma * paso;         // densidad
+      acc += post[i] * paso; cdf.push(acc);
+      if (post[i] > post[iModa]) iModa = i;
+    }
+    function cuantil(p) {
+      for (var j = 0; j < cdf.length; j++) if (cdf[j] >= p) {
+        var c0 = j ? cdf[j - 1] : 0;
+        return Ms[j] - paso + paso * (p - c0) / Math.max(cdf[j] - c0, 1e-300) + paso / 2;
+      }
+      return Ms[Ms.length - 1];
+    }
+    var media = 0;
+    for (var k = 0; k < post.length; k++) media += Ms[k] * post[k] * paso;
+    return {
+      M: Ms, densidad: post, moda: Ms[iModa], media: media,
+      mediana: cuantil(0.5), p025: cuantil(0.025), p16: cuantil(0.16), p84: cuantil(0.84), p975: cuantil(0.975),
+      modelo: modelo, tipoAD: tipoAD, coef: coef, sigma: sigma,
+      enBorde: post[0] > 0.05 * post[iModa] || post[post.length - 1] > 0.05 * post[iModa]
+    };
+  }
+
   // Probabilidad con incertidumbre: Monte Carlo sobre μ, α y te (años desde el
   // último evento). Cada muestra da una probabilidad BPT y una de Poisson; se
   // reporta la distribución de esas probabilidades. La media de la distribución
@@ -843,6 +972,8 @@
     tasaMomento: tasaMomento, recurrenciaPorMomento: recurrenciaPorMomento,
     recurrenciaMomentoMonteCarlo: recurrenciaMomentoMonteCarlo,
     ajusteLineal: ajusteLineal, netoDesdeSeparacion: netoDesdeSeparacion,
-    analizarEscarpe: analizarEscarpe, leerPerfil: leerPerfil
+    analizarEscarpe: analizarEscarpe, leerPerfil: leerPerfil,
+    lnGamma: lnGamma, gammaPdf: gammaPdf, probRupturaSuperficial: probRupturaSuperficial,
+    verosimilitudTrinchera: verosimilitudTrinchera, magnitudDesdeTrinchera: magnitudDesdeTrinchera
   };
 });

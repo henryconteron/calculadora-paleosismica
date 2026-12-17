@@ -11,7 +11,7 @@ Página web para estimar la magnitud de paleosismos y parámetros de actividad d
 | Magnitud | M a partir de longitud de ruptura superficial (SRL), longitud en el subsuelo (RLD), ancho (RW), área (RA), desplazamiento máximo (MD) y promedio (AD). Propaga la incertidumbre del dato medido junto con la de la regresión, muestra un gráfico de comparación entre relaciones y la curva de regresión con tu dato, y avisa cuando el dato sale del rango de la regresión. Exporta a CSV. |
 | Desde M | Longitud, ancho, área y desplazamientos esperados para una magnitud dada, con rango ±1σ. |
 | Momento | M0 = μ·L·W·D y Mw con propagación de incertidumbre; ancho de ruptura desde profundidades y buzamiento; conversión Mw → M0. |
-| Escarpe y trinchera | Separación vertical desde un perfil topográfico pegado como texto, con ajuste de las superficies y la cara, y desplazamiento neto corregido por la pendiente del terreno y el buzamiento (Monte Carlo). |
+| Escarpe y trinchera | Separación vertical desde un perfil topográfico pegado como texto, con ajuste de las superficies y la cara, y desplazamiento neto corregido por la pendiente del terreno y el buzamiento (Monte Carlo). Magnitud desde un desplazamiento medido en trinchera, con probabilidad bayesiana (Biasi y Weldon, 2006). |
 | Tasa | Tasa de deslizamiento por Monte Carlo (distribuciones normal, uniforme o fija para desplazamiento, edad y buzamiento), con mediana, intervalos de 68 % y 95 % e histograma. Convierte separación vertical a desplazamiento neto. |
 | Recurrencia | Intervalo = desplazamiento por evento / tasa (Monte Carlo), intervalo de Mmax por balance de momento (Monte Carlo), o intervalo medio a partir de edades de eventos (desviación estándar, error de la media y CoV). Probabilidad condicional de un evento en los próximos Δt años con el modelo BPT y comparación con Poisson, con gráficos, sensibilidad a la aperiodicidad α y Monte Carlo sobre la incertidumbre de μ, α y la edad del último evento. |
 | Metodología | Ecuaciones, supuestos, tablas de coeficientes y referencias completas. |
@@ -25,6 +25,7 @@ Página web para estimar la magnitud de paleosismos y parámetros de actividad d
 - **Hanks y Kanamori (1979)**, en la forma estándar IASPEI: Mw = (2/3)(log10 M0 − 9.1), con M0 en N·m.
 - **Incertidumbre**: propagación de primer orden, σ_total = √(σ_regresión² + σ_entrada²), y Monte Carlo con semilla reproducible (Zechar y Frankel, 2009).
 - **Probabilidad**: modelo BPT de Matthews et al. (2002), con α = 0,5 como valor genérico (Ellsworth et al., 1999), y modelo de Poisson. La incertidumbre de μ, α y del último evento se propaga por Monte Carlo y se reporta la probabilidad promedio con su intervalo.
+- **Trinchera**: P(M | d) con la relación AD–M de Wells y Coppersmith (1994), la distribución de D/AD a lo largo de la ruptura (Youngs et al., 2003; Moss et al., 2022; perfil √sen de Weldon et al., 2007) y la probabilidad de ruptura en superficie (Wells y Coppersmith, 1993), según Biasi y Weldon (2006).
 - **Escarpes**: separación vertical desde un perfil topográfico (rectas ajustadas a cada superficie y a la cara) y desplazamiento neto corregido por la pendiente del terreno, D = VS·cos θ / sen(δ + θ) (Caskey, 1995).
 - **Balance de momento**: T = M0(Mmax) / (c·μ·L·W·v) (Brune, 1968; Wesnousky, 1986), con el desplazamiento por evento que implica.
 
@@ -50,7 +51,7 @@ Con Node.js instalado:
 node tests/pruebas.js
 ```
 
-Son 137 comprobaciones: cada ecuación contra su cálculo directo, sismos conocidos (Landers 1992, Hector Mine 1999, Tohoku 2011), la CDF de BPT contra integración numérica, la probabilidad Monte Carlo contra cuadratura de Simpson, el balance de momento contra el cálculo a mano, perfiles de escarpe sintéticos con desplazamiento conocido, y la media y desviación de las simulaciones Monte Carlo.
+Son 156 comprobaciones: cada ecuación contra su cálculo directo, sismos conocidos (Landers 1992, Hector Mine 1999, Tohoku 2011), la CDF de BPT contra integración numérica, la probabilidad Monte Carlo contra cuadratura de Simpson, el balance de momento contra el cálculo a mano, perfiles de escarpe sintéticos con desplazamiento conocido, la magnitud desde trinchera contra una simulación independiente, y la media y desviación de las simulaciones Monte Carlo.
 
 ## Validación con casos publicados
 

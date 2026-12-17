@@ -259,4 +259,26 @@ cerca(P.leerPerfil("0;10,5\n1;11,25").length, 2, 0, "Perfil con coma decimal");
 cerca(P.leerPerfil("1\t2,5\n0 3,5")[0][1], 3.5, 1e-12, "Perfil ordenado por x");
 cerca(P.leerPerfil("0,10.5\n1,11")[1][1], 11, 1e-12, "Perfil CSV");
 
+// --- Magnitud desde desplazamiento en trinchera ---
+cerca(P.lnGamma(5), Math.log(24), 1e-12, "lnΓ(5)");
+cerca(P.lnGamma(0.5), 0.5 * Math.log(Math.PI), 1e-12, "lnΓ(1/2)");
+(function () { // la gamma de Moss et al. integra 1 y su media es ≈ 1
+  let s0 = 0, s1 = 0; const h = 0.0005;
+  for (let x = h / 2; x < 15; x += h) { const p = P.gammaPdf(x, 2.54199, 0.393391); s0 += p * h; s1 += x * p * h; }
+  cerca(s0, 1, 1e-4, "Gamma D/AD integra 1"); cerca(s1, 1.0, 0.002, "Gamma D/AD media 1");
+})();
+cerca(P.probRupturaSuperficial(12.51 / 2.053), 0.5, 1e-12, "P(ruptura) = 0.5 en M = 6.09");
+// Contra una simulación independiente (6 millones de sismos: M uniforme, ruptura, AD de WC94, r del modelo,
+// conservando los d a ±0.02 en log de d0); percentiles 2.5, 50 y 97.5 de M.
+for (const [d, t, m, ref] of [[3, "N", "youngs", [6.45, 7.57, 8.17]], [3, "SS", "sen", [6.92, 7.55, 8.12]], [2, "ALL", "moss", [6.36, 7.43, 8.15]]]) {
+  const r = P.magnitudDesdeTrinchera(d, { tipo: t, modelo: m });
+  cerca(r.p025, ref[0], 0.03, "Trinchera p2.5 (" + m + ")");
+  cerca(r.mediana, ref[1], 0.03, "Trinchera mediana (" + m + ")");
+  cerca(r.p975, ref[2], 0.03, "Trinchera p97.5 (" + m + ")");
+  cerca(r.densidad.reduce((a, b) => a + b * 0.01, 0), 1, 1e-9, "Posterior normalizada (" + m + ")");
+}
+const tGR = P.magnitudDesdeTrinchera(1, { tipo: "N", apriori: "gr" }), tU = P.magnitudDesdeTrinchera(1, { tipo: "N" });
+assert.ok(tGR.mediana < tU.mediana); ok++;
+assert.strictEqual(P.magnitudDesdeTrinchera(0, {}), null); ok++;
+
 console.log(`Todas las pruebas pasaron (${ok} comprobaciones).`);

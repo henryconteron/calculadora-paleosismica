@@ -481,6 +481,54 @@
   });
 
   // ---------------------------------------------------------------------------
+  // Magnitud desde un desplazamiento en trinchera
+  // ---------------------------------------------------------------------------
+  var NOMBRE_MODELO = { youngs: "gamma según posición (Youngs et al., 2003)", moss: "gamma empírica de inversas (Moss et al., 2022)", sen: "perfil medio √sen (Weldon et al., 2007)" };
+  function calcTrinchera() {
+    var d = num("k-d"), sd = num("k-d-s"), tipo = $("k-tipo").value, xl = num("k-xl");
+    var mmin = num("k-mmin"), mmax = num("k-mmax");
+    marcarInvalido("k-d", isFinite(d) && d <= 0);
+    marcarInvalido("k-xl", isFinite(xl) && (xl < 0 || xl > 0.5));
+    marcarInvalido("k-mmax", isFinite(mmin) && isFinite(mmax) && mmax <= mmin);
+    if (!(d > 0) || !(mmax > mmin)) { $("k-res").innerHTML = ""; $("k-graf").innerHTML = ""; $("k-comp").innerHTML = ""; return; }
+    var sel = $("k-modelo").value;
+    var base = { tipo: tipo, modelo: sel === "auto" ? null : sel, xL: xl >= 0 && xl <= 0.5 ? xl : null, sigmaD: sd > 0 ? sd : 0,
+      Mmin: mmin, Mmax: mmax, bGR: num("k-b") > 0 ? num("k-b") : 1, ruptura: $("k-rup").value === "si" };
+    var opc = Object.assign({}, base, { apriori: $("k-apriori").value });
+    var r = P.magnitudDesdeTrinchera(d, opc);
+    if (!r) { $("k-res").innerHTML = "<p class='error'>No se pudo calcular con estos valores.</p>"; return; }
+    var html = "<div class='cifras'>" +
+      "<div class='cifra destacada'><span>Mw (mediana)</span><b>" + f(r.mediana, 2) + "</b></div>" +
+      "<div class='cifra'><span>Más probable</span><b>" + f(r.moda, 2) + "</b></div>" +
+      "<div class='cifra'><span>Intervalo 68 %</span><b>" + f(r.p16, 2) + " – " + f(r.p84, 2) + "</b></div>" +
+      "<div class='cifra'><span>Intervalo 95 %</span><b>" + f(r.p025, 2) + " – " + f(r.p975, 2) + "</b></div>" +
+      "</div><p class='nota'>D/AD: " + NOMBRE_MODELO[r.modelo] + (r.modelo === "moss" ? ", todas las posiciones" : base.xL !== null ? ", en x/L = " + base.xL : ", posición desconocida") +
+      ". AD–M: Wells y Coppersmith (1994), " + P.TIPOS[r.tipoAD] + " (log AD = " + r.coef.a + " + " + r.coef.b + "·M, σ = " + f(r.sigma, 2) + ")." +
+      (tipo === "R" ? " Para inversas se usa la relación de todos los tipos, porque la de inversas no es significativa." : "") + "</p>";
+    if (r.enBorde) html += "<p class='aviso'>La distribución llega a los límites del rango de M, así que el resultado depende de ellos. Fija la M máxima con la longitud de la falla (pestaña Magnitud) y compara con la previa de Gutenberg-Richter.</p>";
+    if (base.xL !== null && r.modelo === "moss") html += "<p class='nota'>La gamma de Moss et al. (2022) usada aquí agrupa todas las posiciones; x/L no cambia el resultado.</p>";
+    $("k-res").innerHTML = html;
+    var puntos = r.M.map(function (m, i) { return [m, r.densidad[i]]; });
+    var sombra = puntos.filter(function (p) { return p[0] >= r.p16 && p[0] <= r.p84; });
+    G.curvas($("k-graf"), [{ etiqueta: "P(M | d)", puntos: puntos, clase: "s-TMG17" }], {
+      titulo: "Distribución de la magnitud dado d = " + d + " m", etqX: "Mw", etqY: "Densidad",
+      dominioX: [mmin, mmax], sombra: { puntos: sombra }, guias: [{ x: r.mediana, texto: "mediana" }]
+    });
+    // Comparación: previas y lectura directa de la regresión
+    var otra = P.magnitudDesdeTrinchera(d, Object.assign({}, base, { apriori: opc.apriori === "gr" ? "uniforme" : "gr" }));
+    var filas = [
+      [(opc.apriori === "gr" ? "Gutenberg-Richter" : "Uniforme") + " (elegida)", f(r.mediana, 2), f(r.p025, 2) + " – " + f(r.p975, 2)],
+      [(opc.apriori === "gr" ? "Uniforme" : "Gutenberg-Richter (b = " + base.bGR + ")"), otra ? f(otra.mediana, 2) : "—", otra ? f(otra.p025, 2) + " – " + f(otra.p975, 2) : "—"]
+    ];
+    var ad = P.magnitudWC94("AD", r.tipoAD, d), md = P.magnitudWC94("MD", tipo === "R" ? "ALL" : tipo, d);
+    if (ad) filas.push(["Tomando d como AD (WC94)", f(ad.M, 2), f(ad.M - 2 * ad.sigma, 2) + " – " + f(ad.M + 2 * ad.sigma, 2)]);
+    if (md) filas.push(["Tomando d como MD (WC94)", f(md.M, 2), f(md.M - 2 * md.sigma, 2) + " – " + f(md.M + 2 * md.sigma, 2)]);
+    $("k-comp").innerHTML = "<caption>Comparación. Las dos últimas filas suponen que la trinchera midió justo el promedio o el máximo; la estimación bayesiana no lo supone.</caption>" +
+      tabla(["Estimación", "Mw (mediana)", "Intervalo 95 %"], filas);
+  }
+  escuchar(["k-d", "k-d-s", "k-tipo", "k-modelo", "k-xl", "k-apriori", "k-b", "k-mmin", "k-mmax", "k-rup"], demorar(calcTrinchera, 200));
+
+  // ---------------------------------------------------------------------------
   // Recurrencia
   // ---------------------------------------------------------------------------
   var ultimaRec = null;
