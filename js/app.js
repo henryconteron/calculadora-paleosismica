@@ -1,16 +1,22 @@
-/* Interfaz de la calculadora paleosísmica. La lógica está en calc.js. */
+/* Interfaz de la calculadora paleosísmica. Los cálculos están en calc.js y los gráficos en graficos.js. */
 (function () {
   "use strict";
-  var P = window.Paleo;
+  var P = window.Paleo, G = window.Graficos;
+  var ANIO = new Date().getFullYear();
 
+  // ---------------------------------------------------------------------------
+  // Utilidades
+  // ---------------------------------------------------------------------------
   function $(id) { return document.getElementById(id); }
   function num(id) {
-    var v = parseFloat(String($(id).value).replace(",", "."));
+    var e = $(id);
+    if (!e) return NaN;
+    var v = parseFloat(String(e.value).replace(",", "."));
     return isFinite(v) ? v : NaN;
   }
-  function f(x, d) { return (x === null || !isFinite(x)) ? "—" : x.toFixed(d); }
+  function f(x, d) { return (x === null || x === undefined || !isFinite(x)) ? "—" : x.toFixed(d); }
   function sig(x) {
-    if (x === null || !isFinite(x)) return "—";
+    if (x === null || x === undefined || !isFinite(x)) return "—";
     if (x === 0) return "0";
     var a = Math.abs(x);
     if (a >= 100) return String(Math.round(x));
@@ -18,155 +24,552 @@
     if (a >= 1) return x.toFixed(2);
     return x.toPrecision(2);
   }
-  function exp(x) {
-    if (!isFinite(x)) return "—";
-    var e = Math.floor(Math.log10(x));
-    return (x / Math.pow(10, e)).toFixed(2) + " × 10<sup>" + e + "</sup>";
+  function cient(x, html) {
+    if (!isFinite(x) || x <= 0) return "—";
+    var e = Math.floor(Math.log10(x)), m = x / Math.pow(10, e);
+    if (m >= 9.995) { m /= 10; e += 1; }
+    return html ? m.toFixed(2) + " × 10<sup>" + e + "</sup>" : m.toFixed(2) + "e" + e;
+  }
+  function pct(p) {
+    if (p === null || !isFinite(p)) return "—";
+    var v = p * 100;
+    return (v >= 0.1 ? v.toFixed(1) : v.toPrecision(2)) + " %";
   }
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
     });
   }
+  function demorar(fn, ms) {
+    var t;
+    return function () { clearTimeout(t); t = setTimeout(fn, ms); };
+  }
+  function escuchar(ids, fn) {
+    ids.forEach(function (id) {
+      var e = typeof id === "string" ? $(id) : id;
+      if (!e) return;
+      e.addEventListener("input", fn);
+      e.addEventListener("change", fn);
+    });
+  }
+  function avisoBoton(boton, texto) {
+    var original = boton.textContent;
+    boton.textContent = texto;
+    setTimeout(function () { boton.textContent = original; }, 1400);
+  }
+  function copiar(texto, boton) {
+    function respaldo() {
+      var t = document.createElement("textarea");
+      t.value = texto; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); avisoBoton(boton, "Copiado"); } catch (e) { avisoBoton(boton, "No se pudo copiar"); }
+      document.body.removeChild(t);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(function () { avisoBoton(boton, "Copiado"); }, respaldo);
+    } else respaldo();
+  }
+  function descargar(nombre, texto) {
+    var blob = new Blob(["\ufeff" + texto], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = nombre;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+  function csvCelda(v) {
+    var s = String(v === null || v === undefined ? "" : v);
+    return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function tabla(cabecera, filas) {
+    return "<thead><tr>" + cabecera.map(function (c) { return "<th>" + c + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      filas.map(function (fila) { return "<tr>" + fila.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody>";
+  }
+  function marcarInvalido(id, malo) { var e = $(id); if (e) e.classList.toggle("invalido", !!malo); }
 
+  // ---------------------------------------------------------------------------
   // Pestañas
+  // ---------------------------------------------------------------------------
+  function abrir(panel) {
+    document.querySelectorAll(".pestanas button").forEach(function (x) {
+      var activo = x.dataset.panel === panel;
+      x.classList.toggle("activa", activo);
+      x.setAttribute("aria-selected", activo ? "true" : "false");
+    });
+    document.querySelectorAll(".panel").forEach(function (x) { x.classList.toggle("activo", x.id === panel); });
+    if (history.replaceState) history.replaceState(null, "", "#" + panel);
+  }
   document.querySelectorAll(".pestanas button").forEach(function (b) {
-    b.addEventListener("click", function () {
-      document.querySelectorAll(".pestanas button").forEach(function (x) { x.classList.remove("activa"); });
-      document.querySelectorAll(".panel").forEach(function (x) { x.classList.remove("activo"); });
-      b.classList.add("activa");
-      $(b.dataset.panel).classList.add("activo");
+    b.addEventListener("click", function () { abrir(b.dataset.panel); });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Widgets de distribución (normal o uniforme)
+  // ---------------------------------------------------------------------------
+  document.querySelectorAll(".dist").forEach(function (d) {
+    var p = d.dataset.prefijo, u = d.dataset.unidad;
+    d.innerHTML =
+      "<div class='dist-cab'><span>" + esc(d.dataset.nombre) + " (" + esc(u) + ")</span>" +
+      "<select id='" + p + "-tipo' aria-label='Distribución'><option value='normal'>Normal</option><option value='uniforme'>Uniforme</option></select></div>" +
+      "<div class='dist-campos'>" +
+      "<label class='campo'><span id='" + p + "-e1'>Media</span><input type='number' id='" + p + "-1' step='any' inputmode='decimal'></label>" +
+      "<label class='campo'><span id='" + p + "-e2'>± 1σ</span><input type='number' id='" + p + "-2' step='any' min='0' inputmode='decimal'></label>" +
+      "</div>";
+    $(p + "-tipo").addEventListener("change", function () {
+      var uni = this.value === "uniforme";
+      $(p + "-e1").textContent = uni ? "Mínimo" : "Media";
+      $(p + "-e2").textContent = uni ? "Máximo" : "± 1σ";
     });
   });
-
-  // ---------------- Magnitud ----------------
-  function calcMagnitud() {
-    var tipo = $("m-tipo").value;
-    var scr = $("m-scr").checked;
-    var ent = {};
-    ["SRL", "RLD", "RW", "RA", "MD", "AD"].forEach(function (p) { ent[p] = num("m-" + p); });
-    var res = P.magnitudes(ent, tipo, scr);
-    var out = $("m-res");
-    if (!res.length) { out.innerHTML = ""; return; }
-    var filas = res.map(function (r) {
-      var rango = r.sigma !== null
-        ? f(r.M - r.sigma, 2) + " – " + f(r.M + r.sigma, 2) + "<br><span class='ec'>±2σ: " + f(r.M - 2 * r.sigma, 2) + " – " + f(r.M + 2 * r.sigma, 2) + "</span>"
-        : "—";
-      var avisos = r.avisos.map(function (a) { return "<span class='aviso'>" + esc(a) + "</span>"; }).join("");
-      return "<tr><td>" + esc(P.NOMBRES[r.param]) + " (" + r.param + ")</td>" +
-        "<td>" + esc(P.REFS[r.ref].corta) + "<br><span class='ec'>" + esc(r.ecuacion) + " · " + esc(r.tipo) + "</span>" + avisos + "</td>" +
-        "<td class='num grande'>" + f(r.M, 2) + "</td>" +
-        "<td class='num'>" + (r.sigma !== null ? f(r.sigma, 2) : "—") + "</td>" +
-        "<td class='num'>" + rango + "</td></tr>";
-    }).join("");
-    var conSigma = res.filter(function (r) { return r.sigma !== null; });
-    var resumen = "";
-    if (res.length > 1) {
-      var ms = res.map(function (r) { return r.M; });
-      resumen = "<p>Rango de valores centrales: <b>" + f(Math.min.apply(null, ms), 2) + " – " + f(Math.max.apply(null, ms), 2) + "</b> (" + res.length + " estimaciones" +
-        (conSigma.length ? ", " + conSigma.length + " con σ" : "") + ").</p>";
+  // Devuelve { dist, error } con la distribución leída del widget.
+  function leerDist(p) {
+    var tipo = $(p + "-tipo").value, a = num(p + "-1"), b = num(p + "-2");
+    marcarInvalido(p + "-1", false); marcarInvalido(p + "-2", false);
+    if (!isFinite(a)) return { dist: null };
+    if (tipo === "uniforme") {
+      if (!isFinite(b) || b <= a || a < 0) { marcarInvalido(p + "-2", true); return { dist: null, error: "El máximo debe ser mayor que el mínimo, y ambos positivos." }; }
+      return { dist: { tipo: "uniforme", min: a, max: b } };
     }
-    out.innerHTML = resumen + "<div class='tabla'><table><thead><tr><th>Parámetro</th><th>Relación</th><th>M</th><th>σ</th><th>±1σ</th></tr></thead><tbody>" + filas + "</tbody></table></div>";
+    if (a <= 0) { marcarInvalido(p + "-1", true); return { dist: null, error: "La media debe ser positiva." }; }
+    if (isFinite(b) && b < 0) { marcarInvalido(p + "-2", true); return { dist: null, error: "σ no puede ser negativa." }; }
+    if (!isFinite(b) || b === 0) return { dist: { tipo: "fijo", valor: a } };
+    return { dist: { tipo: "normal", media: a, sigma: b } };
   }
-  ["m-tipo", "m-scr", "m-SRL", "m-RLD", "m-RW", "m-RA", "m-MD", "m-AD"].forEach(function (id) {
-    $(id).addEventListener("input", calcMagnitud);
-    $(id).addEventListener("change", calcMagnitud);
-  });
-
-  // ---------------- Desde M ----------------
-  function calcInversa() {
-    var M = num("i-M");
-    var res = P.parametrosDesdeM(M, $("i-tipo").value);
-    var out = $("i-res");
-    if (!res.length) { out.innerHTML = ""; return; }
-    if (M < 4.8 || M > 8.1) {
-      out.innerHTML = "<p class='aviso'>M fuera del rango de datos de Wells y Coppersmith (1994), 4.8–8.1.</p>";
-    } else out.innerHTML = "";
-    var filas = res.map(function (r) {
-      return "<tr><td>" + esc(P.NOMBRES[r.param]) + " (" + r.param + ")</td>" +
-        "<td class='num grande'>" + sig(r.valor) + " " + P.UNIDADES[r.param] + "</td>" +
-        "<td class='num'>" + sig(r.menos1s) + " – " + sig(r.mas1s) + "</td>" +
-        "<td><span class='ec'>" + esc(r.ecuacion) + " · σ = " + f(r.sigmaLog, 2) + "</span>" +
-        (r.noSig ? "<span class='aviso'>No significativa al 95 % según la fuente.</span>" : "") + "</td></tr>";
-    }).join("");
-    out.innerHTML += "<div class='tabla'><table><thead><tr><th>Parámetro</th><th>Esperado</th><th>±1σ</th><th>Ecuación</th></tr></thead><tbody>" + filas + "</tbody></table></div>";
+  function textoDist(d, u) {
+    if (!d) return "—";
+    if (d.tipo === "uniforme") return "U(" + sig(d.min) + ", " + sig(d.max) + ") " + u;
+    if (d.tipo === "normal") return sig(d.media) + " ± " + sig(d.sigma) + " " + u;
+    return sig(d.valor) + " " + u;
   }
-  ["i-M", "i-tipo"].forEach(function (id) {
-    $(id).addEventListener("input", calcInversa);
-    $(id).addEventListener("change", calcInversa);
-  });
-
-  // ---------------- Momento ----------------
-  function calcMomento() {
-    var m0 = P.momentoSismico(num("o-L"), num("o-W"), num("o-D"), num("o-mu") * 1e9);
-    $("o-res").innerHTML = m0 === null ? "" :
-      "<p>M0 = <b>" + exp(m0) + " N·m</b></p><p>Mw = <span class='grande'>" + f(P.mwDesdeM0(m0), 2) + "</span></p>";
+  function textoResumen(r, u, dec) {
+    return "mediana " + f(r.mediana, dec) + " " + u + "; 68 %: " + f(r.p16, dec) + "–" + f(r.p84, dec) + "; 95 %: " + f(r.p025, dec) + "–" + f(r.p975, dec);
   }
-  ["o-L", "o-W", "o-D", "o-mu"].forEach(function (id) { $(id).addEventListener("input", calcMomento); });
-  $("o-Mw").addEventListener("input", function () {
-    var m0 = P.m0DesdeMw(num("o-Mw"));
-    $("o-res2").innerHTML = m0 === null ? "" : "<p>M0 = <b>" + exp(m0) + " N·m</b></p>";
-  });
-
-  // ---------------- Tasa ----------------
-  function calcTasa() {
-    var modo = $("t-modo").value;
-    $("t-buz-l").hidden = modo !== "vertical";
-    var D = num("t-D"), sD = num("t-sD"), E = num("t-E"), sE = num("t-sE");
-    var extra = "";
-    if (modo === "vertical") {
-      var buz = num("t-buz");
-      var conv = P.netoDesdeVertical(D, buz);
-      if (!conv) { $("t-res").innerHTML = isFinite(D) ? "<p class='aviso'>Ingresa un buzamiento entre 0 y 90°.</p>" : ""; return; }
-      var factor = conv.neto / D;
-      extra = "<p>Desplazamiento neto según buzamiento: <b>" + sig(conv.neto) + " m</b> · componente horizontal: <b>" + sig(conv.horizontal) + " m</b></p>";
-      var rv = P.tasaDeslizamiento(D, sD, E, sE);
-      if (rv) extra += "<p>Tasa vertical: " + sig(rv.tasa) + " ± " + sig(rv.sigma) + " mm/a</p>";
-      D = conv.neto;
-      sD = isFinite(sD) ? sD * factor : sD;
-    }
-    var r = P.tasaDeslizamiento(D, sD, E, sE);
-    if (!r) { $("t-res").innerHTML = extra; return; }
-    $("t-res").innerHTML = extra +
-      "<p>Tasa de deslizamiento" + (modo === "vertical" ? " neta" : "") + ": <span class='grande'>" + sig(r.tasa) + "</span> ± " + sig(r.sigma) + " mm/a (1σ)</p>" +
-      "<p class='nota'>Rango extremo con los límites de ±1σ: " + sig(r.minimo) + " – " + (isFinite(r.maximo) ? sig(r.maximo) : "∞") + " mm/a</p>";
-    // Lleva la tasa a la pestaña de recurrencia
-    $("r-T").value = r.tasa.toFixed(3);
-    $("r-sT").value = r.sigma > 0 ? r.sigma.toFixed(3) : "";
-    calcRecTasa();
+  function bloqueResumen(r, u, dec, titulo) {
+    return "<div class='cifras'>" +
+      "<div class='cifra'><span>" + titulo + " (mediana)</span><b>" + f(r.mediana, dec) + " <small>" + u + "</small></b></div>" +
+      "<div class='cifra'><span>Intervalo 68 %</span><b>" + f(r.p16, dec) + " – " + f(r.p84, dec) + "</b></div>" +
+      "<div class='cifra'><span>Intervalo 95 %</span><b>" + f(r.p025, dec) + " – " + f(r.p975, dec) + "</b></div>" +
+      "<div class='cifra'><span>Media ± σ</span><b>" + f(r.media, dec) + " ± " + f(r.desviacion, dec) + "</b></div>" +
+      "</div>";
   }
-  ["t-modo", "t-D", "t-sD", "t-E", "t-sE", "t-buz"].forEach(function (id) {
-    $(id).addEventListener("input", calcTasa);
-    $(id).addEventListener("change", calcTasa);
-  });
-
-  // ---------------- Recurrencia ----------------
-  function calcRecTasa() {
-    var r = P.recurrenciaPorTasa(num("r-D"), num("r-sD"), num("r-T"), num("r-sT"));
-    $("r-res").innerHTML = r === null ? "" :
-      "<p>Intervalo de recurrencia: <span class='grande'>" + sig(r.intervalo) + "</span> ± " + sig(r.sigma) + " años (1σ)</p>";
+  function histogramaMC(cont, r, u) {
+    var o = r.ordenado;
+    var lo = P.percentil(o, 0.002), hi = P.percentil(o, 0.998);
+    var bins = P.histograma(o, 50, lo, hi);
+    G.histograma(cont, bins, [
+      { x: r.p025, texto: "2.5 %", clase: "punteado" },
+      { x: r.mediana, texto: "mediana" },
+      { x: r.p975, texto: "97.5 %", clase: "punteado" }
+    ], u);
   }
-  ["r-D", "r-sD", "r-T", "r-sT"].forEach(function (id) { $(id).addEventListener("input", calcRecTasa); });
 
-  $("r-edades").addEventListener("input", function () {
-    var edades = $("r-edades").value.split(/[\s,;]+/).map(function (x) { return parseFloat(x); });
-    var r = P.recurrenciaPorEventos(edades);
-    if (!r) { $("r-res2").innerHTML = ""; return; }
-    var html = "<p>Intervalo medio: <span class='grande'>" + sig(r.media) + "</span> años (" + (r.intervalos.length + 1) + " eventos)</p>" +
-      "<p class='nota'>Intervalos individuales: " + r.intervalos.map(sig).join(", ") + " años</p>";
-    if (r.desviacion !== null) {
-      html += "<p>Desviación estándar: " + sig(r.desviacion) + " años · coeficiente de variación: " + f(r.cov, 2) +
-        " <span class='nota'>(&lt; 1 más periódico, ≈ 1 aleatorio, &gt; 1 agrupado)</span></p>";
-    }
-    html += "<p class='nota'>Evento más reciente: " + sig(r.ultimo) + " años AP, que equivale a " + f(r.ultimo / r.media, 2) + " veces el intervalo medio.</p>";
-    $("r-res2").innerHTML = html;
-  });
-
-  // ---------------- Referencias ----------------
-  $("lista-refs").innerHTML = Object.keys(P.REFS).map(function (k) {
-    var r = P.REFS[k];
-    return "<li>" + esc(r.completa) + " <a href='" + r.doi + "' target='_blank' rel='noopener'>DOI</a></li>";
+  // ---------------------------------------------------------------------------
+  // Magnitud
+  // ---------------------------------------------------------------------------
+  var REF_CORTA = { WC94: "WC94", L10: "L10", HB02: "HB02", TMG17: "TMG17" };
+  var ultimoMag = [];
+  $("m-entradas").innerHTML = P.PARAMS.map(function (p) {
+    return "<div class='campo-doble'><span>" + esc(P.NOMBRES[p]) + ", " + p + " (" + P.UNIDADES[p] + ")</span>" +
+      "<input type='number' id='m-" + p + "' min='0' step='any' inputmode='decimal' aria-label='" + esc(P.NOMBRES[p]) + "'>" +
+      "<input type='number' id='m-" + p + "-s' min='0' step='any' inputmode='decimal' placeholder='± 1σ' aria-label='Incertidumbre de " + p + "'></div>";
   }).join("");
 
-  calcInversa();
+  function relacionesAplicables(tipo, scr) {
+    var t = [];
+    if (P.WC94_M.SRL[tipo]) t.push("Wells y Coppersmith (1994)");
+    if (P.TMG17[tipo]) t.push("Thingbaijam et al. (2017)");
+    if (scr || tipo === "SS" || tipo === "R" || tipo === "N") t.push("Leonard (2010)");
+    if (tipo === "SS" && !scr) t.push("Hanks y Bakun (2002)");
+    return t;
+  }
+
+  function calcMagnitud() {
+    var tipo = $("m-tipo").value, scr = $("m-scr").checked;
+    var usar = {};
+    ["WC94", "L10", "HB02", "TMG17"].forEach(function (r) { usar[r] = $("m-usar-" + r).checked; });
+    $("m-aplica").textContent = "Para este tipo de falla aplican: " + relacionesAplicables(tipo, scr).join(", ") + "." +
+      (tipo === "SZ" ? " Para interfase de subducción solo hay relaciones de Thingbaijam et al. (2017) y usan RLD, RW, RA y AD." : "");
+    var ent = {};
+    P.PARAMS.forEach(function (p) {
+      var v = num("m-" + p), s = num("m-" + p + "-s");
+      marcarInvalido("m-" + p, isFinite(v) && v <= 0);
+      marcarInvalido("m-" + p + "-s", isFinite(s) && (s < 0 || (isFinite(v) && s >= v)));
+      ent[p] = { v: v, s: s };
+    });
+    var res = P.magnitudes(ent, tipo, { scr: scr, usar: usar });
+    ultimoMag = res;
+    $("m-salida").hidden = !res.length;
+    if (!res.length) return;
+
+    var ms = res.map(function (r) { return r.M; });
+    var lo = Math.min.apply(null, ms), hi = Math.max.apply(null, ms);
+    var conAviso = res.filter(function (r) { return r.avisos.some(function (a) { return /fuera|no es significativa/.test(a); }); }).length;
+    $("m-resumen").innerHTML = "<div class='cifras'>" +
+      "<div class='cifra'><span>Rango de estimaciones</span><b>" + (res.length > 1 ? f(lo, 2) + " – " + f(hi, 2) : f(lo, 2)) + "</b></div>" +
+      "<div class='cifra'><span>Estimaciones</span><b>" + res.length + "</b></div>" +
+      (conAviso ? "<div class='cifra aviso'><span>Con advertencias</span><b>" + conAviso + "</b></div>" : "") +
+      "</div><p class='nota'>Las estimaciones no se promedian porque no son independientes; el rango refleja la diferencia entre relaciones.</p>";
+
+    G.bosque($("m-bosque"), res.map(function (r) {
+      return { etiqueta: REF_CORTA[r.ref] + " · " + r.param + (r.ref === "L10" ? " (" + r.tipo + ")" : ""), M: r.M, sigma: r.sigma, clase: "s-" + r.ref, sinSigma: r.sigmaReg === null };
+    }));
+
+    // Selector del gráfico de regresión
+    var sel = $("m-reg-param"), previo = sel.value;
+    var params = P.PARAMS.filter(function (p) { return res.some(function (r) { return r.param === p; }); });
+    sel.innerHTML = params.map(function (p) { return "<option value='" + p + "'>" + esc(P.NOMBRES[p]) + " (" + p + ")</option>"; }).join("");
+    if (params.indexOf(previo) >= 0) sel.value = previo;
+    graficarRegresion();
+
+    var filas = res.map(function (r) {
+      var av = r.avisos.map(function (a) { return "<span class='aviso'>" + esc(a) + "</span>"; }).join("");
+      return [
+        esc(r.param),
+        esc(P.REFS[r.ref].corta) + "<br><span class='ec'>" + esc(r.ecuacion) + " · " + esc(r.tipo) + "</span>" + av,
+        "<b class='grande'>" + f(r.M, 2) + "</b>",
+        r.sigmaReg === null ? "—" : f(r.sigmaReg, 2),
+        r.sigmaEnt ? f(r.sigmaEnt, 2) : "—",
+        r.sigma === null ? "—" : f(r.sigma, 2),
+        r.sigma === null ? "—" : f(r.M - 2 * r.sigma, 2) + " – " + f(r.M + 2 * r.sigma, 2)
+      ];
+    });
+    $("m-tabla").innerHTML = tabla(["Parámetro", "Relación", "M", "σ reg.", "σ entrada", "σ total", "±2σ"], filas);
+  }
+  function graficarRegresion() {
+    var p = $("m-reg-param").value, tipo = $("m-tipo").value;
+    var rs = ultimoMag.filter(function (r) { return r.param === p; });
+    if (!rs.length) { $("m-reg").innerHTML = ""; return; }
+    var x = num("m-" + p), sx = num("m-" + p + "-s");
+    var xmin = x / 4, xmax = x * 4;
+    rs.forEach(function (r) { if (r.rangoX) { xmin = Math.min(xmin, r.rangoX[0]); xmax = Math.max(xmax, r.rangoX[1]); } });
+    var curvas = rs.map(function (r) {
+      return {
+        etiqueta: P.REFS[r.ref].corta + (r.ref === "L10" ? " (" + r.tipo + ")" : ""),
+        puntos: P.curva(r.ref, p, r.ref === "HB02" ? tipo : r.tipo, xmin, xmax, 80),
+        sigma: r.sigmaReg, clase: "s-" + r.ref, rango: r.rangoX
+      };
+    });
+    G.regresion($("m-reg"), curvas, {
+      x: x, sx: isFinite(sx) ? sx : 0,
+      estimaciones: rs.map(function (r) { return { M: r.M, sigma: r.sigma, clase: "s-" + r.ref }; })
+    }, P.NOMBRES[p] + " (" + P.UNIDADES[p] + ")");
+  }
+  function textoMagnitud() {
+    var tipo = $("m-tipo").value;
+    var l = ["Magnitud a partir de la ruptura · tipo de falla: " + P.TIPOS[tipo] + ($("m-scr").checked ? " (SCR)" : "")];
+    P.PARAMS.forEach(function (p) {
+      var v = num("m-" + p), s = num("m-" + p + "-s");
+      if (isFinite(v) && v > 0) l.push(p + " = " + v + (isFinite(s) && s > 0 ? " ± " + s : "") + " " + P.UNIDADES[p]);
+    });
+    ultimoMag.forEach(function (r) {
+      l.push(P.REFS[r.ref].corta + ", " + r.param + ": M = " + f(r.M, 2) + (r.sigma !== null ? " ± " + f(r.sigma, 2) : "") + " (" + r.ecuacion + ")");
+    });
+    return l.join("\n");
+  }
+  $("m-copiar").addEventListener("click", function () { copiar(textoMagnitud(), this); });
+  $("m-csv").addEventListener("click", function () {
+    var filas = [["parametro", "valor", "sigma_valor", "relacion", "tipo", "ecuacion", "M", "sigma_reg", "sigma_entrada", "sigma_total", "avisos"]];
+    ultimoMag.forEach(function (r) {
+      filas.push([r.param, num("m-" + r.param), num("m-" + r.param + "-s") || "", P.REFS[r.ref].corta, r.tipo, r.ecuacion, r.M.toFixed(3),
+        r.sigmaReg === null ? "" : r.sigmaReg.toFixed(3), r.sigmaEnt.toFixed(3), r.sigma === null ? "" : r.sigma.toFixed(3), r.avisos.join(" | ")]);
+    });
+    descargar("magnitud.csv", filas.map(function (x) { return x.map(csvCelda).join(","); }).join("\n"));
+  });
+  $("m-ejemplo").addEventListener("click", function () {
+    // Landers 1992 (Mw 7.3): valores de referencia aproximados para probar la herramienta.
+    $("m-tipo").value = "SS"; $("m-scr").checked = false;
+    var v = { SRL: [85, 5], RLD: [], RW: [], RA: [], MD: [6.0, 0.5], AD: [] };
+    P.PARAMS.forEach(function (p) { $("m-" + p).value = v[p][0] || ""; $("m-" + p + "-s").value = v[p][1] || ""; });
+    calcMagnitud();
+  });
+  escuchar(["m-tipo", "m-scr", "m-usar-WC94", "m-usar-L10", "m-usar-HB02", "m-usar-TMG17"], calcMagnitud);
+  P.PARAMS.forEach(function (p) { escuchar(["m-" + p, "m-" + p + "-s"], calcMagnitud); });
+  escuchar(["m-reg-param"], graficarRegresion);
+
+  // ---------------------------------------------------------------------------
+  // Desde M
+  // ---------------------------------------------------------------------------
+  function calcInversa() {
+    var M = num("i-M"), tipo = $("i-tipo").value;
+    marcarInvalido("i-M", isFinite(M) && (M < 4 || M > 9.6));
+    var res = P.parametrosDesdeM(M, tipo);
+    $("i-salida").hidden = !res.length;
+    $("i-tabla").innerHTML = tabla(["Parámetro", "Fuente", "Esperado", "±1σ", "Ecuación"], res.map(function (r) {
+      var notas = (r.noSig ? "<span class='aviso'>No significativa al 95 % según la fuente.</span>" : "") +
+        (r.fuera ? "<span class='aviso'>M fuera del rango de datos de la regresión.</span>" : "");
+      return [esc(P.NOMBRES[r.param]) + " (" + r.param + ")", esc(P.REFS[r.ref].corta) + notas,
+        "<b>" + sig(r.valor) + "</b> " + P.UNIDADES[r.param], sig(r.menos1s) + " – " + sig(r.mas1s),
+        "<span class='ec'>" + esc(r.ecuacion) + " · σ = " + r.sigmaLog + "</span>"];
+    }));
+  }
+  $("i-copiar").addEventListener("click", function () {
+    var M = num("i-M"), tipo = $("i-tipo").value;
+    copiar(["Parámetros esperados para Mw " + M + " · " + P.TIPOS[tipo]].concat(P.parametrosDesdeM(M, tipo).map(function (r) {
+      return r.param + " (" + P.REFS[r.ref].corta + "): " + sig(r.valor) + " " + P.UNIDADES[r.param] + " [±1σ: " + sig(r.menos1s) + "–" + sig(r.mas1s) + "]";
+    })).join("\n"), this);
+  });
+  escuchar(["i-M", "i-tipo"], calcInversa);
+
+  // ---------------------------------------------------------------------------
+  // Momento
+  // ---------------------------------------------------------------------------
+  var ultimoMom = null;
+  function calcMomento() {
+    var e = { L: num("o-L"), sL: num("o-L-s"), W: num("o-W"), sW: num("o-W-s"), D: num("o-D"), sD: num("o-D-s"), mu: num("o-mu") * 1e9, smu: num("o-mu-s") * 1e9 };
+    ["o-L", "o-W", "o-D", "o-mu"].forEach(function (id) { var v = num(id); marcarInvalido(id, isFinite(v) && v <= 0); });
+    var r = P.momentoConIncertidumbre(e);
+    ultimoMom = r;
+    $("o-salida").hidden = !r;
+    if (!r) return;
+    var ic = r.sigmaMw > 0 ? " ± " + f(r.sigmaMw, 2) : "";
+    $("o-res").innerHTML = "<div class='cifras'>" +
+      "<div class='cifra'><span>Mw</span><b>" + f(r.mw, 2) + ic + "</b></div>" +
+      "<div class='cifra'><span>M0 (N·m)</span><b>" + cient(r.m0, true) + "</b></div>" +
+      "<div class='cifra'><span>M0 (dyn·cm)</span><b>" + cient(r.m0 * 1e7, true) + "</b></div>" +
+      (r.sigmaLogM0 > 0 ? "<div class='cifra'><span>Factor 1σ en M0</span><b>× " + f(Math.pow(10, r.sigmaLogM0), 2) + "</b></div>" : "") +
+      "</div><p class='nota'>Área A = " + sig(e.L * e.W) + " km². " + (e.D > 0 ? "Relación D/L = " + cient(e.D / (e.L * 1000), true) + "." : "") + "</p>";
+  }
+  $("o-copiar").addEventListener("click", function () {
+    if (!ultimoMom) return;
+    copiar("M0 = " + cient(ultimoMom.m0, false) + " N·m; Mw = " + f(ultimoMom.mw, 2) + (ultimoMom.sigmaMw > 0 ? " ± " + f(ultimoMom.sigmaMw, 2) : "") +
+      " (L = " + num("o-L") + " km, W = " + num("o-W") + " km, D = " + num("o-D") + " m, μ = " + num("o-mu") + " GPa)", this);
+  });
+  function calcAncho() {
+    var w = P.anchoDesdeProfundidad(num("o-zt"), num("o-zb"), num("o-buz"));
+    $("o-Wcalc").textContent = w ? "W = " + sig(w) + " km" : "Indica tope, base (mayor que el tope) y buzamiento entre 0 y 90°.";
+    return w;
+  }
+  $("o-calcW").addEventListener("click", function () { var w = calcAncho(); if (w) { $("o-W").value = +w.toFixed(2); calcMomento(); } });
+  escuchar(["o-zt", "o-zb", "o-buz"], calcAncho);
+  escuchar(["o-L", "o-L-s", "o-W", "o-W-s", "o-D", "o-D-s", "o-mu", "o-mu-s"], calcMomento);
+  function calcConv() {
+    var mw = num("o-Mw"), m0 = P.m0DesdeMw(mw);
+    $("o-conv").innerHTML = m0 ? "M0 = " + cient(m0, true) + " N·m = " + cient(m0 * 1e7, true) + " dyn·cm" : "";
+  }
+  escuchar(["o-Mw"], calcConv);
+
+  // ---------------------------------------------------------------------------
+  // Tasa de deslizamiento
+  // ---------------------------------------------------------------------------
+  var ultimaTasa = null;
+  function calcTasa() {
+    var vertical = $("t-medida").value === "vertical";
+    $("t-buz").hidden = !vertical;
+    var D = leerDist("t-D"), E = leerDist("t-E"), B = vertical ? leerDist("t-B") : { dist: null };
+    var errores = [D.error, E.error, B.error].filter(Boolean);
+    if (vertical && B.dist) {
+      var bmax = B.dist.tipo === "uniforme" ? B.dist.max : (B.dist.media || B.dist.valor);
+      if (bmax > 90) { errores.push("El buzamiento debe estar entre 0 y 90°."); B.dist = null; }
+    }
+    var listo = D.dist && E.dist && (!vertical || B.dist);
+    $("t-salida").hidden = !listo && !errores.length;
+    if (!listo) { $("t-res").innerHTML = errores.map(function (e) { return "<p class='error'>" + esc(e) + "</p>"; }).join(""); $("t-hist").innerHTML = ""; ultimaTasa = null; return; }
+    var r = P.tasaMonteCarlo(D.dist, E.dist, { n: +$("t-n").value, semilla: num("t-semilla") || 1, distBuz: vertical ? B.dist : null });
+    ultimaTasa = r;
+    var html = bloqueResumen(r, "mm/a", 3, "Tasa");
+    if (vertical && r.neto) html += "<p class='nota'>Desplazamiento neto: mediana " + f(r.neto.mediana, 2) + " m (95 %: " + f(r.neto.p025, 2) + "–" + f(r.neto.p975, 2) + " m).</p>";
+    // Aproximación de primer orden, solo con distribuciones normales o fijas.
+    if (D.dist.tipo !== "uniforme" && E.dist.tipo !== "uniforme" && !vertical) {
+      var d0 = D.dist.media || D.dist.valor, e0 = E.dist.media || E.dist.valor;
+      var pr = P.tasaDeslizamiento(d0, D.dist.sigma, e0, E.dist.sigma);
+      html += "<p class='nota'>Primer orden: " + f(pr.tasa, 3) + " ± " + f(pr.sigma, 3) + " mm/a. La diferencia con Monte Carlo muestra la asimetría del cociente.</p>";
+    }
+    if (r.descartadas) html += "<p class='nota'>" + r.descartadas + " muestras descartadas por buzamiento fuera de 0–90°.</p>";
+    html += "<p class='nota'>Entradas: D = " + textoDist(D.dist, "m") + (vertical ? " (separación vertical), δ = " + textoDist(B.dist, "°") : "") + ", t = " + textoDist(E.dist, "ka") + ". N = " + r.n + ".</p>";
+    $("t-res").innerHTML = html;
+    histogramaMC($("t-hist"), r, "Tasa de deslizamiento (mm/a)");
+  }
+  var calcTasaDemorada = demorar(calcTasa, 200);
+  escuchar(["t-medida", "t-n", "t-semilla", "t-D-tipo", "t-D-1", "t-D-2", "t-E-tipo", "t-E-1", "t-E-2", "t-B-tipo", "t-B-1", "t-B-2"], calcTasaDemorada);
+  $("t-copiar").addEventListener("click", function () {
+    if (!ultimaTasa) return;
+    copiar("Tasa de deslizamiento (Monte Carlo, N = " + ultimaTasa.n + "): " + textoResumen(ultimaTasa, "mm/a", 3), this);
+  });
+  $("t-csv").addEventListener("click", function () {
+    if (!ultimaTasa) return;
+    var o = ultimaTasa.ordenado, paso = Math.max(1, Math.floor(o.length / 100000)), l = ["tasa_mm_a"];
+    for (var i = 0; i < o.length; i += paso) l.push(o[i].toPrecision(6));
+    descargar("tasa_muestras.csv", l.join("\n"));
+  });
+  $("t-ejemplo").addEventListener("click", function () {
+    $("t-medida").value = "vertical";
+    $("t-D-tipo").value = "normal"; $("t-D-1").value = 3; $("t-D-2").value = 0.3;
+    $("t-E-tipo").value = "normal"; $("t-E-1").value = 10; $("t-E-2").value = 1;
+    $("t-B-tipo").value = "uniforme"; $("t-B-1").value = 40; $("t-B-2").value = 60;
+    ["t-D-tipo", "t-E-tipo", "t-B-tipo"].forEach(function (id) { $(id).dispatchEvent(new Event("change")); });
+    calcTasa();
+  });
+
+  // ---------------------------------------------------------------------------
+  // Recurrencia
+  // ---------------------------------------------------------------------------
+  var ultimaRec = null;
+  function calcRecurrencia() {
+    var D = leerDist("r-D"), T = leerDist("r-T");
+    var errores = [D.error, T.error].filter(Boolean);
+    $("r-usar").hidden = true;
+    if (!D.dist || !T.dist) { $("r-res").innerHTML = errores.map(function (e) { return "<p class='error'>" + esc(e) + "</p>"; }).join(""); $("r-hist").innerHTML = ""; ultimaRec = null; return; }
+    var r = P.recurrenciaMonteCarlo(D.dist, T.dist, { n: 100000, semilla: 2026 });
+    ultimaRec = r;
+    $("r-res").innerHTML = bloqueResumen(r, "años", 0, "Intervalo");
+    histogramaMC($("r-hist"), r, "Intervalo de recurrencia (años)");
+    $("r-usar").hidden = false;
+  }
+  escuchar(["r-D-tipo", "r-D-1", "r-D-2", "r-T-tipo", "r-T-1", "r-T-2"], demorar(calcRecurrencia, 200));
+  $("r-usar").addEventListener("click", function () {
+    if (!ultimaRec) return;
+    $("p-mu").value = Math.round(ultimaRec.mediana);
+    calcProbabilidad();
+    $("p-mu").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
+  var ultimosEventos = null;
+  function calcEventos() {
+    var txt = $("e-edades").value.trim();
+    var edades = txt ? txt.split(/[\s;,]+/).map(function (x) { return parseFloat(x); }) : [];
+    var malas = edades.filter(function (x) { return !(x > 0); }).length;
+    var r = P.recurrenciaPorEventos(edades.filter(function (x) { return x > 0; }));
+    ultimosEventos = r;
+    $("e-usar").hidden = !r;
+    if (!r) { $("e-res").innerHTML = txt ? "<p class='error'>Necesitas al menos dos edades positivas.</p>" : ""; return; }
+    var html = "<div class='cifras'>" +
+      "<div class='cifra'><span>Intervalo medio μ</span><b>" + Math.round(r.media) + " <small>años</small></b></div>" +
+      "<div class='cifra'><span>Desviación estándar</span><b>" + (r.desviacion !== null ? Math.round(r.desviacion) : "—") + "</b></div>" +
+      "<div class='cifra'><span>CoV</span><b>" + f(r.cov, 2) + "</b></div>" +
+      "<div class='cifra'><span>Error de la media</span><b>" + (r.errorMedia !== null ? "± " + Math.round(r.errorMedia) : "—") + "</b></div>" +
+      "</div><p class='nota'>" + r.n + " eventos, intervalos: " + r.intervalos.join(", ") + " años. " +
+      "Último evento: " + r.ultimo + " años AP, es decir " + (r.ultimo + ANIO - 1950) + " años antes de " + ANIO + " (" + f((r.ultimo + ANIO - 1950) / r.media, 2) + " veces μ)." +
+      (r.cov !== null ? " CoV menor que 1 sugiere comportamiento cuasiperiódico; cercano a 1, aleatorio; mayor que 1, agrupado." : "") +
+      (r.n < 5 ? " Con menos de 5 eventos, el CoV está muy mal restringido." : "") + "</p>";
+    if (malas) html += "<p class='error'>Se ignoraron " + malas + " valores que no son números positivos.</p>";
+    $("e-res").innerHTML = html;
+  }
+  escuchar(["e-edades"], demorar(calcEventos, 150));
+  $("e-usar").addEventListener("click", function () {
+    var r = ultimosEventos;
+    if (!r) return;
+    $("p-mu").value = Math.round(r.media);
+    $("p-modo").value = "ap"; $("p-te").value = r.ultimo;
+    actualizarModo();
+    calcProbabilidad();
+    $("p-mu").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Probabilidad condicional
+  // ---------------------------------------------------------------------------
+  var ultimaProb = null;
+  function actualizarModo() {
+    var ap = $("p-modo").value === "ap";
+    $("p-te-etq").textContent = ap ? "Edad del último evento (años AP)" : "Años transcurridos te";
+  }
+  function calcProbabilidad() {
+    actualizarModo();
+    var mu = num("p-mu"), alfa = num("p-alfa"), dt = num("p-dt"), te0 = num("p-te");
+    var ap = $("p-modo").value === "ap";
+    var te = ap ? te0 + (ANIO - 1950) : te0;
+    marcarInvalido("p-alfa", isFinite(alfa) && (alfa <= 0 || alfa > 2));
+    marcarInvalido("p-mu", isFinite(mu) && mu <= 0);
+    $("p-te-nota").textContent = ap && isFinite(te0) ? "te = " + te0 + " + (" + ANIO + " − 1950) = " + te + " años." : "";
+    var alfaOk = alfa > 0 && alfa <= 2;
+    var pb = alfaOk ? P.probabilidadBPT(mu, alfa, te, dt) : null, pp = P.probabilidadPoisson(mu, dt);
+    if (pb === null || pp === null) {
+      $("p-res").innerHTML = ""; $("p-pdf").innerHTML = ""; $("p-curva").innerHTML = ""; $("p-sens").innerHTML = ""; ultimaProb = null; return;
+    }
+    ultimaProb = { mu: mu, alfa: alfa, te: te, dt: dt, bpt: pb, poisson: pp };
+    var html = "<div class='cifras'>" +
+      "<div class='cifra destacada'><span>BPT (α = " + alfa + ")</span><b>" + pct(pb) + "</b></div>" +
+      "<div class='cifra'><span>Poisson</span><b>" + pct(pp) + "</b></div>" +
+      "<div class='cifra'><span>BPT / Poisson</span><b>" + f(pb / pp, 2) + "</b></div>" +
+      "<div class='cifra'><span>te / μ</span><b>" + f(te / mu, 2) + "</b></div>" +
+      "</div><p class='nota'>Probabilidad de al menos un evento entre " + Math.round(te) + " y " + Math.round(te + dt) + " años después del último.</p>";
+    if (te / mu > 5) html += "<p class='aviso'>El tiempo transcurrido supera con mucho el intervalo medio; revisa μ y la edad del último evento.</p>";
+    $("p-res").innerHTML = html;
+
+    // Densidad BPT con la ventana sombreada
+    var tmax = Math.max(3 * mu, (te + dt) * 1.15), pdf = [], sombra = [];
+    for (var i = 1; i <= 240; i++) { var t = tmax * i / 240; pdf.push([t, P.bptPdf(t, mu, alfa)]); }
+    for (var k = 0; k <= 60; k++) { var ts = te + dt * k / 60; sombra.push([ts, P.bptPdf(ts, mu, alfa)]); }
+    G.curvas($("p-pdf"), [{ etiqueta: "Densidad BPT", puntos: pdf, clase: "s-BPT" }], {
+      titulo: "Densidad del tiempo entre eventos", etqX: "Tiempo desde el último evento (años)", etqY: "Densidad",
+      dominioX: [0, tmax], sombra: { puntos: sombra }, guias: [{ x: te, texto: "hoy" }, { x: mu, texto: "μ" }]
+    });
+    // Probabilidad contra la ventana
+    var wmax = Math.max(4 * dt, Math.min(mu, 1000)), sb = [], sp = [];
+    for (var j = 0; j <= 120; j++) {
+      var w = wmax * j / 120;
+      sb.push([w, j ? P.probabilidadBPT(mu, alfa, te, w) : 0]);
+      sp.push([w, j ? P.probabilidadPoisson(mu, w) : 0]);
+    }
+    G.curvas($("p-curva"), [
+      { etiqueta: "BPT", puntos: sb, clase: "s-BPT" },
+      { etiqueta: "Poisson", puntos: sp, clase: "s-POI", trazo: "discontinua" }
+    ], { titulo: "Probabilidad según la ventana", etqX: "Ventana Δt (años)", etqY: "Probabilidad", dominioX: [0, wmax], dominioY: [0, Math.min(1, Math.max(sb[120][1], sp[120][1]) * 1.1) || 1], guias: [{ x: dt, texto: "Δt" }] });
+
+    // Sensibilidad a α
+    var alfas = [0.3, 0.5, 0.7, 0.9];
+    if (alfas.indexOf(alfa) < 0) alfas.push(alfa);
+    alfas.sort(function (a, b) { return a - b; });
+    $("p-sens").innerHTML = tabla(["Aperiodicidad α", "P (BPT) en " + dt + " años"], alfas.map(function (a) {
+      var t = pct(P.probabilidadBPT(mu, a, te, dt));
+      return [a === alfa ? "<b>" + a + "</b>" : String(a), a === alfa ? "<b>" + t + "</b>" : t];
+    }));
+  }
+  escuchar(["p-mu", "p-alfa", "p-modo", "p-te", "p-dt"], demorar(calcProbabilidad, 120));
+  $("p-copiar").addEventListener("click", function () {
+    var p = ultimaProb;
+    if (!p) return;
+    copiar("Probabilidad condicional en " + p.dt + " años (μ = " + p.mu + " años, α = " + p.alfa + ", te = " + Math.round(p.te) + " años): BPT " + pct(p.bpt) + "; Poisson " + pct(p.poisson), this);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Metodología: tablas de coeficientes y referencias desde calc.js
+  // ---------------------------------------------------------------------------
+  (function () {
+    var filas = [];
+    P.PARAMS.forEach(function (p) {
+      ["SS", "R", "N", "ALL"].forEach(function (t) {
+        var c = P.WC94_M[p][t];
+        filas.push([p, P.TIPOS[t], c.a.toFixed(2), c.b.toFixed(2), c.s.toFixed(2), c.n, c.rangoX ? c.rangoX.join("–") : "—", c.rangoM.join("–") + (c.noSig ? " *" : "")]);
+      });
+    });
+    $("met-wc94").innerHTML = "<caption>Wells y Coppersmith (1994), tabla 2A: M = a + b·log X. * No significativa al 95 %.</caption>" +
+      tabla(["X", "Tipo", "a", "b", "σ", "n", "Rango de X", "Rango de M"], filas);
+    var f2 = [];
+    ["R", "N", "SS", "SZ"].forEach(function (t) {
+      ["RLD", "RW", "RA", "AD"].forEach(function (p) {
+        var c = P.TMG17[t][p];
+        f2.push([P.TIPOS[t], p, c.a.toFixed(3), c.b.toFixed(3), c.s.toFixed(3), c.rangoX ? c.rangoX.join("–") : "—", P.TMG17[t].rangoM.join("–")]);
+      });
+    });
+    $("met-tmg17").innerHTML = "<caption>Thingbaijam et al. (2017), tablas 1 y 2: log X = a + b·Mw.</caption>" +
+      tabla(["Tipo", "X", "a", "b", "σ (log)", "Rango de X", "Rango de Mw"], f2);
+    var f3 = [];
+    ["SRL", "RLD", "RA"].forEach(function (p) {
+      ["DS", "SS", "SCR"].forEach(function (c) { var k = P.L10[p][c]; f3.push([p, c, k.a.toFixed(2), k.b.toFixed(2)]); });
+    });
+    $("met-l10").innerHTML = "<caption>Leonard (2010), tabla 6: Mw = a·log X + b.</caption>" + tabla(["X", "Clase", "a", "b"], f3);
+    var refs = Object.keys(P.REFS).map(function (k) { return P.REFS[k]; });
+    refs.push({ completa: "IASPEI (2013). Summary of Magnitude Working Group recommendations on standard procedures for determining earthquake magnitudes from digital data." });
+    refs.push({ completa: "Press, W. H., Teukolsky, S. A., Vetterling, W. T., y Flannery, B. P. (2007). Numerical Recipes: The Art of Scientific Computing (3.ª ed.). Cambridge University Press." });
+    refs.sort(function (a, b) { return a.completa.localeCompare(b.completa, "es"); });
+    $("met-refs").innerHTML = refs.map(function (r) {
+      return "<li>" + esc(r.completa) + (r.doi ? " <a href='" + esc(r.doi) + "' rel='noopener'>" + esc(r.doi.replace("https://", "")) + "</a>" : "") + "</li>";
+    }).join("");
+  })();
+
+  // Ecuaciones con KaTeX (local). Si no carga, se ven en texto LaTeX.
+  function renderizarEcuaciones() {
+    if (window.renderMathInElement) {
+      window.renderMathInElement(document.body, {
+        delimiters: [{ left: "\\[", right: "\\]", display: true }, { left: "\\(", right: "\\)", display: false }],
+        throwOnError: false
+      });
+    }
+  }
+
+  // Estado inicial
+  var hash = (location.hash || "").slice(1);
+  if (hash && $(hash) && $(hash).classList.contains("panel")) abrir(hash);
+  calcMagnitud(); calcInversa(); calcConv(); calcProbabilidad();
+  if (document.readyState === "complete") renderizarEcuaciones();
+  else window.addEventListener("load", renderizarEcuaciones);
 })();
