@@ -197,4 +197,39 @@ cerca(mcv.p025, 0.2263, 0.002, "MC p2,5 contra integración");
 cerca(mcv.mediana, 0.3000, 0.002, "MC mediana contra integración");
 cerca(mcv.p975, 0.3976, 0.003, "MC p97,5 contra integración");
 
+// --- Probabilidad con incertidumbre (Monte Carlo) ---
+const pf = P.probabilidadMonteCarlo({ tipo: "fijo", valor: 135 }, { tipo: "fijo", valor: 0.54 }, { tipo: "fijo", valor: 165 }, 30, { n: 50 });
+cerca(pf.bpt.mediana, P.probabilidadBPT(135, 0.54, 165, 30), 1e-12, "MC probabilidad sin incertidumbre = determinista");
+cerca(pf.poisson.mediana, P.probabilidadPoisson(135, 30), 1e-12, "MC Poisson sin incertidumbre");
+// μ ~ N(135, 15): la media de P debe igualar la integral ∫ P(μ) φ(μ) dμ (cuadratura de Simpson).
+(function () {
+  let suma = 0; const a = 135 - 8 * 15, b = 135 + 8 * 15, n = 2000, hh = (b - a) / n;
+  for (let i = 0; i <= n; i++) {
+    const m = a + i * hh, w = (i === 0 || i === n) ? 1 : (i % 2 ? 4 : 2);
+    suma += w * P.probabilidadBPT(m, 0.54, 165, 30) * Math.exp(-0.5 * ((m - 135) / 15) ** 2) / (15 * Math.sqrt(2 * Math.PI));
+  }
+  const exacta = suma * hh / 3;
+  const pm = P.probabilidadMonteCarlo({ tipo: "normal", media: 135, sigma: 15 }, { tipo: "fijo", valor: 0.54 }, { tipo: "fijo", valor: 165 }, 30, { n: 200000, semilla: 11 });
+  cerca(pm.bpt.media, exacta, 0.002, "MC probabilidad media contra cuadratura");
+})();
+const pmu = P.probabilidadMonteCarlo({ tipo: "fijo", valor: 100 }, { tipo: "fijo", valor: 0.5 }, { tipo: "muestras", valores: [50, 80] }, 30, { n: 40000, semilla: 5 });
+cerca(pmu.bpt.media, (P.probabilidadBPT(100, 0.5, 50, 30) + P.probabilidadBPT(100, 0.5, 80, 30)) / 2, 0.005, "MC con muestras de te");
+assert.strictEqual(P.probabilidadMonteCarlo({ tipo: "fijo", valor: 100 }, null, { tipo: "fijo", valor: 1 }, 30), null); ok++;
+
+// --- Recurrencia por balance de momento ---
+// L 100 km, W 15 km, v 5 mm/a, μ 30 GPa → dM0/dt = 2,25e17 N·m/a; Mw 7,2 → M0 = 10^19,9 → T ≈ 353 a, D ≈ 1,76 m.
+cerca(P.tasaMomento(100, 15, 5, 30), 2.25e17, 1e6, "Tasa de momento");
+const rm = P.recurrenciaPorMomento(7.2, 100, 15, 5, 30);
+cerca(rm.intervalo, Math.pow(10, 19.9) / 2.25e17, 1e-6, "Recurrencia por momento");
+cerca(rm.desplazamiento, Math.pow(10, 19.9) / (3e10 * 1.5e9), 1e-9, "Desplazamiento implícito");
+cerca(rm.desplazamiento * 1000 / 5, rm.intervalo, 1e-6, "Consistencia T = D/v");
+cerca(P.recurrenciaPorMomento(7.2, 100, 15, 5, 30, 0.5).intervalo, 2 * rm.intervalo, 1e-6, "Acoplamiento 0,5 duplica T");
+assert.strictEqual(P.recurrenciaPorMomento(7.2, 100, 15, 5, 30, 1.5), null); ok++;
+const rmm = P.recurrenciaMomentoMonteCarlo({ Mw: { tipo: "fijo", valor: 7.2 }, L: { tipo: "fijo", valor: 100 }, W: { tipo: "fijo", valor: 15 }, v: { tipo: "fijo", valor: 5 }, mu: { tipo: "fijo", valor: 30 } }, { n: 10 });
+cerca(rmm.mediana, rm.intervalo, 1e-6, "MC momento sin incertidumbre");
+// Con Mw ~ N(7,2, 0,1) la mediana de T es la de Mw (T es monótona en Mw).
+const rmn = P.recurrenciaMomentoMonteCarlo({ Mw: { tipo: "normal", media: 7.2, sigma: 0.1 }, L: { tipo: "fijo", valor: 100 }, W: { tipo: "fijo", valor: 15 }, v: { tipo: "fijo", valor: 5 }, mu: { tipo: "fijo", valor: 30 } }, { n: 100000, semilla: 9 });
+cerca(Math.log10(rmn.mediana), Math.log10(rm.intervalo), 0.005, "MC momento mediana");
+cerca(Math.log10(rmn.p84 / rmn.mediana), 0.15, 0.005, "MC momento 1σ en log = 1,5·σ_Mw");
+
 console.log(`Todas las pruebas pasaron (${ok} comprobaciones).`);

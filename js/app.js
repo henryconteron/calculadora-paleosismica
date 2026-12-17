@@ -421,6 +421,53 @@
     $("p-mu").scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
+  // Lee un par valor ± 1σ y devuelve una distribución normal o fija.
+  function leerDoble(id) {
+    var v = num(id), sd = num(id + "-s");
+    marcarInvalido(id, isFinite(v) && v <= 0);
+    marcarInvalido(id + "-s", isFinite(sd) && sd < 0);
+    if (!(v > 0)) return null;
+    return sd > 0 ? { tipo: "normal", media: v, sigma: sd } : { tipo: "fijo", valor: v };
+  }
+
+  var ultimoBalance = null;
+  function calcBalance() {
+    var d = { Mw: leerDoble("b-M"), L: leerDoble("b-L"), W: leerDoble("b-W"), v: leerDoble("b-v"), mu: leerDoble("b-mu") };
+    var c = num("b-c");
+    var cOk = c > 0 && c <= 1;
+    marcarInvalido("b-c", isFinite(c) && !cOk);
+    $("b-usar").hidden = true; ultimoBalance = null;
+    var listo = d.Mw && d.L && d.W && d.v && d.mu && cOk;
+    if (!listo) {
+      $("b-res").innerHTML = (isFinite(c) && !cOk) ? "<p class='error'>El acoplamiento debe estar entre 0 y 1.</p>" : "";
+      $("b-hist").innerHTML = ""; return;
+    }
+    var r = P.recurrenciaMomentoMonteCarlo(d, { c: c, n: 100000, semilla: 2026 });
+    if (!r || !r.n) { $("b-res").innerHTML = "<p class='error'>No se pudo calcular con estos valores.</p>"; $("b-hist").innerHTML = ""; return; }
+    ultimoBalance = r;
+    var mw0 = d.Mw.media || d.Mw.valor, L0 = d.L.media || d.L.valor, W0 = d.W.media || d.W.valor, v0 = d.v.media || d.v.valor, mu0 = d.mu.media || d.mu.valor;
+    var det = P.recurrenciaPorMomento(mw0, L0, W0, v0, mu0, c);
+    var html = bloqueResumen(r, "años", 0, "Intervalo") +
+      "<div class='cifras'>" +
+      "<div class='cifra'><span>Tasa de momento</span><b>" + cient(det.tasaMomento, true) + " <small>N·m/a</small></b></div>" +
+      "<div class='cifra'><span>M0 de Mmax</span><b>" + cient(det.m0, true) + " <small>N·m</small></b></div>" +
+      "<div class='cifra'><span>Desplazamiento por evento (mediana)</span><b>" + f(r.desplazamiento.mediana, 2) + " <small>m</small></b></div>" +
+      "<div class='cifra'><span>D, intervalo 95 %</span><b>" + f(r.desplazamiento.p025, 2) + " – " + f(r.desplazamiento.p975, 2) + "</b></div>" +
+      "</div><p class='nota'>D = M0/(μLW) es el desplazamiento promedio que implica Mmax sobre ese plano; compáralo con lo que ves en trinchera. " +
+      "El intervalo es un límite superior de la frecuencia de Mmax: si parte del momento se libera en sismos menores o en creep, T crece. N = " + r.n + ".</p>";
+    if (det.desplazamiento > 20) html += "<p class='aviso'>El desplazamiento implícito pasa de 20 m: revisa que Mmax sea coherente con L y W.</p>";
+    $("b-res").innerHTML = html;
+    histogramaMC($("b-hist"), r, "Intervalo de recurrencia (años)");
+    $("b-usar").hidden = false;
+  }
+  escuchar(["b-M", "b-M-s", "b-L", "b-L-s", "b-W", "b-W-s", "b-v", "b-v-s", "b-mu", "b-mu-s", "b-c"], demorar(calcBalance, 200));
+  $("b-usar").addEventListener("click", function () {
+    if (!ultimoBalance) return;
+    $("p-mu").value = Math.round(ultimoBalance.mediana);
+    calcProbabilidad();
+    $("p-mu").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
   var ultimosEventos = null;
   function calcEventos() {
     var txt = $("e-edades").value.trim();
@@ -472,7 +519,7 @@
     var alfaOk = alfa > 0 && alfa <= 2;
     var pb = alfaOk ? P.probabilidadBPT(mu, alfa, te, dt) : null, pp = P.probabilidadPoisson(mu, dt);
     if (pb === null || pp === null) {
-      $("p-res").innerHTML = ""; $("p-pdf").innerHTML = ""; $("p-curva").innerHTML = ""; $("p-sens").innerHTML = ""; ultimaProb = null; return;
+      $("p-res").innerHTML = ""; $("p-pdf").innerHTML = ""; $("p-curva").innerHTML = ""; $("p-sens").innerHTML = ""; $("p-mc").innerHTML = ""; $("p-mc-hist").innerHTML = ""; ultimaProb = null; ultimaProbMC = null; return;
     }
     ultimaProb = { mu: mu, alfa: alfa, te: te, dt: dt, bpt: pb, poisson: pp };
     var html = "<div class='cifras'>" +
@@ -504,6 +551,8 @@
       { etiqueta: "Poisson", puntos: sp, clase: "s-POI", trazo: "discontinua" }
     ], { titulo: "Probabilidad según la ventana", etqX: "Ventana Δt (años)", etqY: "Probabilidad", dominioX: [0, wmax], dominioY: [0, Math.min(1, Math.max(sb[120][1], sp[120][1]) * 1.1) || 1], guias: [{ x: dt, texto: "Δt" }] });
 
+    calcProbMC(mu, alfa, te, dt);
+
     // Sensibilidad a α
     var alfas = [0.3, 0.5, 0.7, 0.9];
     if (alfas.indexOf(alfa) < 0) alfas.push(alfa);
@@ -513,11 +562,44 @@
       return [a === alfa ? "<b>" + a + "</b>" : String(a), a === alfa ? "<b>" + t + "</b>" : t];
     }));
   }
+  // Monte Carlo sobre μ, α y te. muestrasTe (años desde el último evento) lo
+  // llena la sección de edades calibradas cuando el usuario la usa.
+  var muestrasTe = null, ultimaProbMC = null;
+  function escalar(r, k) {
+    var o = new Float64Array(r.ordenado.length);
+    for (var i = 0; i < o.length; i++) o[i] = r.ordenado[i] * k;
+    return { ordenado: o, mediana: r.mediana * k, p025: r.p025 * k, p975: r.p975 * k };
+  }
+  function calcProbMC(mu, alfa, te, dt) {
+    var smu = num("p-mu-s"), sal = num("p-alfa-s"), ste = num("p-te-s");
+    ["p-mu-s", "p-alfa-s", "p-te-s"].forEach(function (id) { marcarInvalido(id, num(id) < 0); });
+    var dMu = smu > 0 ? { tipo: "normal", media: mu, sigma: smu } : { tipo: "fijo", valor: mu };
+    var dAl = sal > 0 ? { tipo: "normal", media: alfa, sigma: sal } : { tipo: "fijo", valor: alfa };
+    var dTe = muestrasTe ? { tipo: "muestras", valores: muestrasTe } : (ste > 0 ? { tipo: "normal", media: te, sigma: ste } : { tipo: "fijo", valor: te > 0 ? te : 1e-9 });
+    $("p-te-fuente").textContent = muestrasTe ? "El último evento usa las " + muestrasTe.length + " muestras de la edad calibrada (el campo ± 1σ del último evento se ignora)." : "";
+    ultimaProbMC = null;
+    if (!(smu > 0 || sal > 0 || ste > 0 || muestrasTe)) { $("p-mc").innerHTML = "<p class='nota'>Escribe al menos una incertidumbre para simular.</p>"; $("p-mc-hist").innerHTML = ""; return; }
+    var r = P.probabilidadMonteCarlo(dMu, dAl, dTe, dt, { n: 50000, semilla: 2026 });
+    if (!r || !r.bpt.n) { $("p-mc").innerHTML = ""; $("p-mc-hist").innerHTML = ""; return; }
+    ultimaProbMC = r;
+    var b = r.bpt;
+    $("p-mc").innerHTML = "<div class='cifras'>" +
+      "<div class='cifra destacada'><span>BPT promedio</span><b>" + pct(b.media) + "</b></div>" +
+      "<div class='cifra'><span>Mediana</span><b>" + pct(b.mediana) + "</b></div>" +
+      "<div class='cifra'><span>Intervalo 68 %</span><b>" + pct(b.p16) + " – " + pct(b.p84) + "</b></div>" +
+      "<div class='cifra'><span>Intervalo 95 %</span><b>" + pct(b.p025) + " – " + pct(b.p975) + "</b></div>" +
+      "<div class='cifra'><span>Poisson promedio</span><b>" + pct(r.poisson.media) + "</b></div>" +
+      "</div><p class='nota'>N = " + b.n + (r.descartadas ? " (" + r.descartadas + " muestras descartadas)" : "") + ".</p>";
+    histogramaMC($("p-mc-hist"), escalar(b, 100), "Probabilidad BPT (%)");
+  }
+  escuchar(["p-mu-s", "p-alfa-s", "p-te-s"], demorar(calcProbabilidad, 150));
   escuchar(["p-mu", "p-alfa", "p-modo", "p-te", "p-dt"], demorar(calcProbabilidad, 120));
   $("p-copiar").addEventListener("click", function () {
     var p = ultimaProb;
     if (!p) return;
-    copiar("Probabilidad condicional en " + p.dt + " años (μ = " + p.mu + " años, α = " + p.alfa + ", te = " + Math.round(p.te) + " años): BPT " + pct(p.bpt) + "; Poisson " + pct(p.poisson), this);
+    var t = "Probabilidad condicional en " + p.dt + " años (μ = " + p.mu + " años, α = " + p.alfa + ", te = " + Math.round(p.te) + " años): BPT " + pct(p.bpt) + "; Poisson " + pct(p.poisson);
+    if (ultimaProbMC) t += ". Con incertidumbre (Monte Carlo): BPT promedio " + pct(ultimaProbMC.bpt.media) + ", intervalo 95 % " + pct(ultimaProbMC.bpt.p025) + " – " + pct(ultimaProbMC.bpt.p975);
+    copiar(t, this);
   });
 
   // ---------------------------------------------------------------------------

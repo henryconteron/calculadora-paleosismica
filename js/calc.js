@@ -64,6 +64,16 @@
       completa: "Ellsworth, W. L., Matthews, M. V., Nadeau, R. M., Nishenko, S. P., Reasenberg, P. A., y Simpson, R. W. (1999). A physically-based earthquake recurrence model for estimation of long-term earthquake probabilities. U.S. Geological Survey Open-File Report 99-522.",
       doi: "https://doi.org/10.3133/ofr99522"
     },
+    B68: {
+      corta: "Brune (1968)",
+      completa: "Brune, J. N. (1968). Seismic moment, seismicity, and rate of slip along major fault zones. Journal of Geophysical Research, 73(2), 777–784.",
+      doi: "https://doi.org/10.1029/JB073i002p00777"
+    },
+    W86: {
+      corta: "Wesnousky (1986)",
+      completa: "Wesnousky, S. G. (1986). Earthquakes, Quaternary faults, and seismic hazard in California. Journal of Geophysical Research: Solid Earth, 91(B12), 12587–12631.",
+      doi: "https://doi.org/10.1029/JB091iB12p12587"
+    },
     ZF09: {
       corta: "Zechar y Frankel (2009)",
       completa: "Zechar, J. D., y Frankel, K. L. (2009). Incorporating and reporting uncertainties in fault slip rates. Journal of Geophysical Research: Solid Earth, 114.",
@@ -436,6 +446,10 @@
         return NaN;
       };
     }
+    if (dist.tipo === "muestras") {
+      var vals = dist.valores;
+      return function () { return vals[Math.floor(rnd() * vals.length)]; };
+    }
     var v = dist.tipo === "fijo" ? dist.valor : dist.media;
     return function () { return v; };
   }
@@ -444,6 +458,7 @@
     if (d.tipo === "uniforme") return esNumero(d.min) && esNumero(d.max) && d.max > d.min && d.min >= 0;
     if (d.tipo === "normal") return esPositivo(d.media) && (!esNumero(d.sigma) || d.sigma >= 0);
     if (d.tipo === "fijo") return esPositivo(d.valor);
+    if (d.tipo === "muestras") return Array.isArray(d.valores) && d.valores.length > 0;
     return false;
   }
   function percentil(ordenado, p) {
@@ -626,6 +641,73 @@
     return 1 - Math.exp(-dt / mu);
   }
 
+  // Probabilidad con incertidumbre: Monte Carlo sobre μ, α y te (años desde el
+  // último evento). Cada muestra da una probabilidad BPT y una de Poisson; se
+  // reporta la distribución de esas probabilidades. La media de la distribución
+  // es la probabilidad marginal (promedio sobre la incertidumbre de los parámetros).
+  function probabilidadMonteCarlo(distMu, distAlfa, distTe, dt, opciones) {
+    opciones = opciones || {};
+    if (!validarDist(distMu) || !validarDist(distAlfa) || !validarDist(distTe) || !esPositivo(dt)) return null;
+    var n = opciones.n || 50000;
+    var rnd = generador(opciones.semilla || 777);
+    var sM = muestreador(distMu, rnd), sA = muestreador(distAlfa, rnd), sT = muestreador(distTe, rnd);
+    var pb = new Array(n), pp = new Array(n);
+    for (var i = 0; i < n; i++) {
+      var m = sM(), a = sA(), t = sT();
+      var b = probabilidadBPT(m, a, t, dt), q = probabilidadPoisson(m, dt);
+      pb[i] = b === null ? NaN : b;
+      pp[i] = q === null ? NaN : q;
+    }
+    var r = { bpt: resumen(pb), poisson: resumen(pp) };
+    r.descartadas = n - r.bpt.n;
+    return r;
+  }
+
+  // ===========================================================================
+  // Recurrencia por balance de momento (Brune, 1968; Wesnousky, 1986)
+  // ===========================================================================
+  // Tasa de momento de la falla: dM0/dt = c · μ · L · W · v  (N·m/a), con c el
+  // coeficiente de acoplamiento sísmico (fracción de la tasa liberada en sismos).
+  // Si toda esa tasa se libera en sismos de magnitud Mmax:
+  //   T = M0(Mmax) / (dM0/dt)   y   D = M0(Mmax) / (μ L W)  (desplazamiento promedio por evento).
+  // Unidades: L y W en km, v en mm/a, μ en GPa.
+  function tasaMomento(L_km, W_km, v_mmA, mu_GPa, c) {
+    c = esNumero(c) ? c : 1;
+    if (!esPositivo(L_km) || !esPositivo(W_km) || !esPositivo(v_mmA) || !esPositivo(mu_GPa) || !(c > 0 && c <= 1)) return null;
+    return c * mu_GPa * 1e9 * L_km * 1e3 * W_km * 1e3 * v_mmA * 1e-3;
+  }
+  function recurrenciaPorMomento(Mw, L_km, W_km, v_mmA, mu_GPa, c) {
+    var tasa = tasaMomento(L_km, W_km, v_mmA, mu_GPa, c);
+    if (tasa === null || !esNumero(Mw)) return null;
+    var m0 = m0DesdeMw(Mw);
+    return {
+      intervalo: m0 / tasa, tasaMomento: tasa, m0: m0,
+      desplazamiento: m0 / (mu_GPa * 1e9 * L_km * 1e3 * W_km * 1e3)
+    };
+  }
+  // Monte Carlo: distribuciones de Mw, L, W, v y μ; c fijo.
+  function recurrenciaMomentoMonteCarlo(dists, opciones) {
+    opciones = opciones || {};
+    var claves = ["Mw", "L", "W", "v", "mu"];
+    for (var k = 0; k < claves.length; k++) if (!validarDist(dists[claves[k]])) return null;
+    var c = esNumero(opciones.c) ? opciones.c : 1;
+    if (!(c > 0 && c <= 1)) return null;
+    var n = opciones.n || 100000;
+    var rnd = generador(opciones.semilla || 4242);
+    var s = {};
+    claves.forEach(function (q) { s[q] = muestreador(dists[q], rnd); });
+    var T = new Array(n), D = new Array(n);
+    for (var i = 0; i < n; i++) {
+      var r = recurrenciaPorMomento(s.Mw(), s.L(), s.W(), s.v(), s.mu(), c);
+      T[i] = r ? r.intervalo : NaN;
+      D[i] = r ? r.desplazamiento : NaN;
+    }
+    var res = resumen(T);
+    res.desplazamiento = resumen(D);
+    res.descartadas = n - res.n;
+    return res;
+  }
+
   return {
     REFS: REFS, NOMBRES: NOMBRES, UNIDADES: UNIDADES, TIPOS: TIPOS, PARAMS: PARAMS,
     WC94_M: WC94_M, WC94_X: WC94_X, TMG17: TMG17, L10: L10,
@@ -642,6 +724,9 @@
     recurrenciaPorEventos: recurrenciaPorEventos,
     erfc: erfc, phi: phi,
     bptPdf: bptPdf, bptCdf: bptCdf, bptSupervivencia: bptSupervivencia,
-    probabilidadBPT: probabilidadBPT, probabilidadPoisson: probabilidadPoisson
+    probabilidadBPT: probabilidadBPT, probabilidadPoisson: probabilidadPoisson,
+    probabilidadMonteCarlo: probabilidadMonteCarlo,
+    tasaMomento: tasaMomento, recurrenciaPorMomento: recurrenciaPorMomento,
+    recurrenciaMomentoMonteCarlo: recurrenciaMomentoMonteCarlo
   };
 });

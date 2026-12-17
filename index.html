@@ -198,6 +198,22 @@
       </div>
 
       <div class="tarjeta">
+        <h2>Intervalo de recurrencia por balance de momento</h2>
+        <p class="nota">Si la falla libera toda su tasa de momento \(\dot M_0 = c\,\mu L W v\) en sismos de magnitud \(M_{max}\), el intervalo es \(T = M_0(M_{max})/\dot M_0\) (Brune, 1968; Wesnousky, 1986). \(c\) es el acoplamiento sísmico: la fracción de la tasa que se libera en sismos.</p>
+        <div class="rejilla-entradas">
+          <div class="campo-doble"><span>Magnitud Mmax (Mw)</span><input type="number" id="b-M" step="any" inputmode="decimal"><input type="number" id="b-M-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de Mmax"></div>
+          <div class="campo-doble"><span>Longitud L (km)</span><input type="number" id="b-L" min="0" step="any" inputmode="decimal"><input type="number" id="b-L-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de L"></div>
+          <div class="campo-doble"><span>Ancho W (km)</span><input type="number" id="b-W" min="0" step="any" inputmode="decimal"><input type="number" id="b-W-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de W"></div>
+          <div class="campo-doble"><span>Tasa de deslizamiento v (mm/a)</span><input type="number" id="b-v" min="0" step="any" inputmode="decimal"><input type="number" id="b-v-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de v"></div>
+          <div class="campo-doble"><span>Rigidez μ (GPa)</span><input type="number" id="b-mu" min="0" step="any" inputmode="decimal" value="30"><input type="number" id="b-mu-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de μ"></div>
+          <label class="campo">Acoplamiento sísmico c (0–1)<input type="number" id="b-c" min="0" max="1" step="0.05" inputmode="decimal" value="1"></label>
+        </div>
+        <div id="b-res" class="resumen"></div>
+        <div id="b-hist" class="grafico-cont"></div>
+        <div class="acciones"><button class="boton suave" id="b-usar" type="button" hidden>Usar la mediana en la probabilidad</button></div>
+      </div>
+
+      <div class="tarjeta">
         <h2>Intervalo de recurrencia desde eventos datados</h2>
         <p class="nota">Edades de los eventos en años antes del presente (AP, referidos a 1950), separadas por comas, espacios o líneas.</p>
         <label class="campo ancho">Edades (años AP)<textarea id="e-edades" rows="3" inputmode="decimal" placeholder="1200, 3400, 5100, 7800"></textarea></label>
@@ -217,6 +233,18 @@
           <label class="campo"><span id="p-te-etq">Años transcurridos te</span><input type="number" id="p-te" min="0" step="any" inputmode="decimal"></label>
           <label class="campo">Ventana Δt (años)<input type="number" id="p-dt" min="0" step="any" inputmode="decimal" value="50"></label>
         </div>
+        <details class="desplegable" id="p-inc">
+          <summary>Incertidumbre en μ, α y el último evento (Monte Carlo)</summary>
+          <p class="nota">Cada parámetro se muestrea de una normal (truncada en valores positivos). La media de las probabilidades simuladas es la probabilidad promediada sobre la incertidumbre; el intervalo muestra cuánto cambia según los parámetros.</p>
+          <div class="rejilla-entradas">
+            <label class="campo">± 1σ de μ (años)<input type="number" id="p-mu-s" min="0" step="any" inputmode="decimal"></label>
+            <label class="campo">± 1σ de α<input type="number" id="p-alfa-s" min="0" step="0.05" inputmode="decimal"></label>
+            <label class="campo">± 1σ del último evento (años)<input type="number" id="p-te-s" min="0" step="any" inputmode="decimal"></label>
+          </div>
+          <p class="nota" id="p-te-fuente"></p>
+          <div id="p-mc" class="resumen"></div>
+          <div id="p-mc-hist" class="grafico-cont"></div>
+        </details>
         <p class="nota" id="p-te-nota"></p>
         <div id="p-res" class="resumen"></div>
         <div id="p-pdf" class="grafico-cont"></div>
@@ -274,6 +302,9 @@
         <p>Desde la tasa: \(T = D_e / v\), propagado por Monte Carlo. Desde \(n\) eventos datados \(t_1 &lt; \dots &lt; t_n\) (años AP):</p>
         <p class="ecuacion">\[ \hat\mu = \frac{t_n - t_1}{n - 1}, \quad s = \sqrt{\frac{\sum_i (\Delta t_i - \hat\mu)^2}{n - 2}}, \quad \mathrm{CoV} = \frac{s}{\hat\mu}, \quad \mathrm{EE}(\hat\mu) = \frac{s}{\sqrt{n-1}} \]</p>
         <p>El intervalo abierto desde el último evento no entra en el cálculo, y la incertidumbre de las dataciones no se propaga. Con pocos eventos, el CoV está mal restringido.</p>
+        <p><b>Balance de momento</b> (Brune, 1968; Wesnousky, 1986). La falla acumula momento a la tasa \(\dot M_0 = c\,\mu L W v\), donde \(c \in (0, 1]\) es el acoplamiento sísmico. Si todo ese momento se libera en sismos de magnitud \(M_{max}\):</p>
+        <p class="ecuacion">\[ T = \frac{M_0(M_{max})}{c\,\mu L W v}, \qquad M_0 = 10^{1.5 M_w + 9.1}, \qquad \bar D = \frac{M_0}{\mu L W} \]</p>
+        <p>\(\bar D\) es el desplazamiento promedio por evento que implica esa magnitud; sirve para contrastar con la trinchera. Las incertidumbres de \(M_{max}\), \(L\), \(W\), \(v\) y \(\mu\) se propagan por Monte Carlo. Como \(T \propto 10^{1.5 M_w}\), un error de 0.1 en Mw cambia \(T\) en un factor de 1.41. El resultado es el intervalo máximo de Mmax: si parte del momento se libera en sismos menores (distribución de Gutenberg-Richter) o de forma asísmica, la recurrencia real de Mmax es más larga.</p>
 
         <h3>6. Probabilidad condicional</h3>
         <p><b>Poisson.</b> Sin memoria: la probabilidad no depende del tiempo transcurrido.</p>
@@ -283,6 +314,7 @@
         <p class="ecuacion">\[ F(t) = \Phi(u_1) + e^{2/\alpha^2}\,\Phi(-u_2), \quad u_{1,2} = \frac{1}{\alpha}\left(\sqrt{t/\mu} \mp \sqrt{\mu/t}\right) \]</p>
         <p class="ecuacion">\[ P(t_e &lt; T \le t_e + \Delta t \mid T &gt; t_e) = \frac{F(t_e + \Delta t) - F(t_e)}{1 - F(t_e)} \]</p>
         <p>Si el último evento se da como edad AP, \(t_e = \text{edad} + (\text{año actual} - 1950)\). El valor genérico \(\alpha = 0.5\) es el propuesto por Ellsworth et al. (1999) a partir de secuencias de sismos recurrentes. A diferencia del modelo lognormal, la tasa de riesgo BPT no cae a cero para \(t_e \gg \mu\), sino que tiende a \(1/(2\mu\alpha^2)\).</p>
+        <p><b>Incertidumbre de los parámetros.</b> Si \(\mu\), \(\alpha\) o \(t_e\) tienen incertidumbre, se muestrean (normales truncadas en valores positivos, o las muestras de una edad calibrada) y se calcula \(P_i\) para cada muestra. La media \(\bar P = \tfrac{1}{N}\sum_i P_i\) es la probabilidad marginal, que integra la incertidumbre de los parámetros; los percentiles de \(P_i\) muestran cuánto depende el resultado de ellos. La media de esta simulación se comprueba contra la integración numérica de \(P(\mu)\) sobre una normal (cuadratura de Simpson).</p>
         <p>\(\Phi\) se evalúa con la función complementaria de error (aproximación de Chebyshev de Press et al., 2007; error relativo menor a \(1.2\times10^{-7}\)). La función de distribución se comprueba contra la integración numérica de la densidad.</p>
 
         <h3>7. Supuestos y limitaciones</h3>
