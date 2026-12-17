@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Calculadora paleosísmica: magnitud a partir de parámetros de ruptura, momento sísmico, tasa de deslizamiento e intervalo de recurrencia.">
+  <title>Calculadora paleosísmica</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header>
+    <h1>Calculadora paleosísmica</h1>
+    <p class="sub">Magnitud, momento sísmico, tasa de deslizamiento y recurrencia con relaciones empíricas publicadas.</p>
+  </header>
+
+  <nav class="pestanas" role="tablist">
+    <button role="tab" data-panel="magnitud" class="activa">Magnitud</button>
+    <button role="tab" data-panel="inversa">Desde M</button>
+    <button role="tab" data-panel="momento">Momento</button>
+    <button role="tab" data-panel="tasa">Tasa</button>
+    <button role="tab" data-panel="recurrencia">Recurrencia</button>
+    <button role="tab" data-panel="referencias">Referencias</button>
+  </nav>
+
+  <main>
+    <!-- MAGNITUD -->
+    <section id="magnitud" class="panel activo">
+      <h2>Magnitud a partir de la ruptura</h2>
+      <p class="nota">Llena uno o varios parámetros. Cada uno se evalúa con todas las relaciones aplicables al tipo de falla.</p>
+      <div class="fila">
+        <label>Tipo de falla
+          <select id="m-tipo">
+            <option value="SS">Rumbo</option>
+            <option value="R" selected>Inversa</option>
+            <option value="N">Normal</option>
+            <option value="ALL">Todos los tipos</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="m-scr"> Región continental estable (SCR)</label>
+      </div>
+      <div class="rejilla">
+        <label>Longitud de ruptura superficial, SRL (km)<input type="number" id="m-SRL" min="0" step="any" inputmode="decimal"></label>
+        <label>Longitud de ruptura en el subsuelo, RLD (km)<input type="number" id="m-RLD" min="0" step="any" inputmode="decimal"></label>
+        <label>Ancho de ruptura, RW (km)<input type="number" id="m-RW" min="0" step="any" inputmode="decimal"></label>
+        <label>Área de ruptura, RA (km²)<input type="number" id="m-RA" min="0" step="any" inputmode="decimal"></label>
+        <label>Desplazamiento máximo, MD (m)<input type="number" id="m-MD" min="0" step="any" inputmode="decimal"></label>
+        <label>Desplazamiento promedio, AD (m)<input type="number" id="m-AD" min="0" step="any" inputmode="decimal"></label>
+      </div>
+      <div id="m-res" class="resultado"></div>
+    </section>
+
+    <!-- INVERSA -->
+    <section id="inversa" class="panel">
+      <h2>Parámetros esperados para una magnitud</h2>
+      <p class="nota">Regresiones inversas de Wells y Coppersmith (1994). Útil para comparar con lo que ves en trinchera.</p>
+      <div class="fila">
+        <label>Magnitud M<input type="number" id="i-M" step="0.1" inputmode="decimal" value="7.0"></label>
+        <label>Tipo de falla
+          <select id="i-tipo">
+            <option value="SS">Rumbo</option>
+            <option value="R" selected>Inversa</option>
+            <option value="N">Normal</option>
+            <option value="ALL">Todos los tipos</option>
+          </select>
+        </label>
+      </div>
+      <div id="i-res" class="resultado"></div>
+    </section>
+
+    <!-- MOMENTO -->
+    <section id="momento" class="panel">
+      <h2>Momento sísmico y Mw</h2>
+      <p class="nota">M0 = μ·L·W·D y Mw = (2/3)(log M0 − 9.1), con M0 en N·m.</p>
+      <div class="rejilla">
+        <label>Longitud L (km)<input type="number" id="o-L" min="0" step="any" inputmode="decimal"></label>
+        <label>Ancho W (km)<input type="number" id="o-W" min="0" step="any" inputmode="decimal"></label>
+        <label>Desplazamiento promedio D (m)<input type="number" id="o-D" min="0" step="any" inputmode="decimal"></label>
+        <label>Módulo de rigidez μ (GPa)<input type="number" id="o-mu" min="0" step="any" inputmode="decimal" value="30"></label>
+      </div>
+      <div id="o-res" class="resultado"></div>
+      <h3>Convertir Mw a M0</h3>
+      <div class="fila">
+        <label>Mw<input type="number" id="o-Mw" step="0.1" inputmode="decimal"></label>
+      </div>
+      <div id="o-res2" class="resultado"></div>
+    </section>
+
+    <!-- TASA -->
+    <section id="tasa" class="panel">
+      <h2>Tasa de deslizamiento</h2>
+      <p class="nota">Tasa = desplazamiento acumulado / edad del marcador desplazado. 1 m/ka = 1 mm/a.</p>
+      <div class="fila">
+        <label>Lo que mediste
+          <select id="t-modo">
+            <option value="neto">Desplazamiento neto</option>
+            <option value="vertical">Separación vertical (necesita buzamiento)</option>
+          </select>
+        </label>
+      </div>
+      <div class="rejilla">
+        <label>Desplazamiento (m)<input type="number" id="t-D" min="0" step="any" inputmode="decimal"></label>
+        <label>± 1σ desplazamiento (m)<input type="number" id="t-sD" min="0" step="any" inputmode="decimal"></label>
+        <label>Edad del marcador (ka)<input type="number" id="t-E" min="0" step="any" inputmode="decimal"></label>
+        <label>± 1σ edad (ka)<input type="number" id="t-sE" min="0" step="any" inputmode="decimal"></label>
+        <label id="t-buz-l" hidden>Buzamiento de la falla (°)<input type="number" id="t-buz" min="0" max="90" step="any" inputmode="decimal"></label>
+      </div>
+      <div id="t-res" class="resultado"></div>
+    </section>
+
+    <!-- RECURRENCIA -->
+    <section id="recurrencia" class="panel">
+      <h2>Intervalo de recurrencia</h2>
+      <h3>A. Desplazamiento por evento / tasa</h3>
+      <div class="rejilla">
+        <label>Desplazamiento por evento (m)<input type="number" id="r-D" min="0" step="any" inputmode="decimal"></label>
+        <label>± 1σ (m)<input type="number" id="r-sD" min="0" step="any" inputmode="decimal"></label>
+        <label>Tasa de deslizamiento (mm/a)<input type="number" id="r-T" min="0" step="any" inputmode="decimal"></label>
+        <label>± 1σ (mm/a)<input type="number" id="r-sT" min="0" step="any" inputmode="decimal"></label>
+      </div>
+      <div id="r-res" class="resultado"></div>
+      <h3>B. Eventos datados en trinchera</h3>
+      <p class="nota">Edades de cada evento en años antes del presente, separadas por comas o espacios.</p>
+      <label>Edades (años AP)<input type="text" id="r-edades" placeholder="ej. 1200, 3400, 5100, 7800" inputmode="decimal"></label>
+      <div id="r-res2" class="resultado"></div>
+    </section>
+
+    <!-- REFERENCIAS -->
+    <section id="referencias" class="panel">
+      <h2>Referencias y supuestos</h2>
+      <ul id="lista-refs"></ul>
+      <h3>Notas</h3>
+      <ul>
+        <li>Los logaritmos son en base 10.</li>
+        <li>σ es la desviación estándar de cada regresión. El rango ±1σ cubre cerca del 68 % de los datos de la regresión, y ±2σ cerca del 95 %.</li>
+        <li>Las relaciones de desplazamiento para fallas inversas de Wells y Coppersmith (1994) no son significativas al 95 % según la propia fuente. Úsalas con cuidado.</li>
+        <li>Leonard (2010): para inversa y normal se usa la clase “según buzamiento” (DS). Con “Todos los tipos” no se aplica, salvo que marques SCR.</li>
+        <li>Hanks y Bakun (2002) se aplica solo a sismos continentales de rumbo; el cambio de pendiente ocurre en A = 537 km² (M 6.71).</li>
+        <li>La incertidumbre de la tasa y de la recurrencia se propaga suponiendo errores independientes; el rango extremo combina los límites de ±1σ.</li>
+        <li>La recurrencia por eventos supone que el registro está completo entre el evento más antiguo y el más reciente.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Código abierto bajo licencia MIT. Revisa siempre los supuestos de cada relación antes de usarla en un estudio.</p>
+  </footer>
+
+  <script src="js/calc.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
