@@ -74,6 +74,11 @@
       completa: "Wesnousky, S. G. (1986). Earthquakes, Quaternary faults, and seismic hazard in California. Journal of Geophysical Research: Solid Earth, 91(B12), 12587–12631.",
       doi: "https://doi.org/10.1029/JB091iB12p12587"
     },
+    C95: {
+      corta: "Caskey (1995)",
+      completa: "Caskey, S. J. (1995). Geometric relations of dip slip to a faulted ground surface: new nomograms for estimating components of fault displacement. Journal of Structural Geology, 17, 1197–1202.",
+      doi: "https://doi.org/10.1016/0191-8141(95)00023-7"
+    },
     ZF09: {
       corta: "Zechar y Frankel (2009)",
       completa: "Zechar, J. D., y Frankel, K. L. (2009). Incorporating and reporting uncertainties in fault slip rates. Journal of Geophysical Research: Solid Earth, 114.",
@@ -641,6 +646,115 @@
     return 1 - Math.exp(-dt / mu);
   }
 
+  // ===========================================================================
+  // Escarpes: separación vertical desde un perfil topográfico
+  // ===========================================================================
+  // Ajuste por mínimos cuadrados z = a + b·x, con el error estándar de la predicción.
+  function ajusteLineal(pts) {
+    var n = pts.length;
+    if (n < 2) return null;
+    var sx = 0, sz = 0;
+    pts.forEach(function (p) { sx += p[0]; sz += p[1]; });
+    var xm = sx / n, zm = sz / n, sxx = 0, sxz = 0;
+    pts.forEach(function (p) { sxx += (p[0] - xm) * (p[0] - xm); sxz += (p[0] - xm) * (p[1] - zm); });
+    if (!(sxx > 0)) return null;
+    var b = sxz / sxx, a = zm - b * xm, sse = 0;
+    pts.forEach(function (p) { var e = p[1] - a - b * p[0]; sse += e * e; });
+    var s2 = n > 2 ? sse / (n - 2) : 0;
+    return {
+      a: a, b: b, n: n, s2: s2, xm: xm, sxx: sxx,
+      z: function (x) { return a + b * x; },
+      se: function (x) { return Math.sqrt(s2 * (1 / n + (x - xm) * (x - xm) / sxx)); },
+      seB: Math.sqrt(s2 / sxx)
+    };
+  }
+  // Desplazamiento neto en el plano de falla a partir de la separación vertical VS,
+  // el buzamiento δ y la pendiente del terreno θ medida en la dirección de buzamiento
+  // (positiva si el terreno sube hacia el bloque colgante). Geometría en un plano
+  // perpendicular al rumbo (Caskey, 1995):
+  //   VS = D (sen δ + cos δ · tan θ) = D sen(δ + θ) / cos θ
+  //   D = VS cos θ / sen(δ + θ);  salto vertical = D sen δ;  componente horizontal = D cos δ.
+  function netoDesdeSeparacion(vs, buzGrados, thetaGrados) {
+    thetaGrados = esNumero(thetaGrados) ? thetaGrados : 0;
+    if (!esPositivo(vs) || !esPositivo(buzGrados) || buzGrados > 90 || Math.abs(thetaGrados) >= 90) return null;
+    var d = buzGrados * Math.PI / 180, t = thetaGrados * Math.PI / 180;
+    var den = Math.sin(d + t);
+    if (!(den > 1e-6)) return null;
+    var D = vs * Math.cos(t) / den;
+    return { neto: D, salto: D * Math.sin(d), horizontal: D * Math.cos(d) };
+  }
+  // perfil: [[x, z], ...] en metros. rangos: { izq: [x0, x1], der: [x0, x1], cara: [x0, x1] o null }.
+  // opciones.colgante: "izq" o "der" (lado del bloque colgante); opciones.buzamiento: distribución (°).
+  function analizarEscarpe(perfil, rangos, opciones) {
+    opciones = opciones || {};
+    if (!Array.isArray(perfil) || perfil.length < 4 || !rangos || !rangos.izq || !rangos.der) return null;
+    function tramo(r) {
+      var lo = Math.min(r[0], r[1]), hi = Math.max(r[0], r[1]);
+      return perfil.filter(function (p) { return p[0] >= lo && p[0] <= hi; });
+    }
+    var fI = ajusteLineal(tramo(rangos.izq)), fD = ajusteLineal(tramo(rangos.der));
+    if (!fI || !fD) return { error: "Cada superficie necesita al menos dos puntos dentro de su rango." };
+    var fC = rangos.cara ? ajusteLineal(tramo(rangos.cara)) : null;
+    var x1, x2;
+    if (fC && Math.abs(fC.b - fI.b) > 1e-9 && Math.abs(fC.b - fD.b) > 1e-9) {
+      x1 = (fI.a - fC.a) / (fC.b - fI.b);   // cara ∩ superficie izquierda
+      x2 = (fD.a - fC.a) / (fC.b - fD.b);   // cara ∩ superficie derecha
+    } else {
+      x1 = Math.max(rangos.izq[0], rangos.izq[1]);
+      x2 = Math.min(rangos.der[0], rangos.der[1]);
+    }
+    var xm = (x1 + x2) / 2;
+    function vsEn(x) { return fI.z(x) - fD.z(x); }  // + si la izquierda está más alta
+    var vsM = vsEn(xm);
+    var signo = vsM >= 0 ? 1 : -1;
+    var altura = Math.abs(fI.z(x1) - fD.z(x2));
+    var pendCara = fC ? Math.atan(Math.abs(fC.b)) * 180 / Math.PI : Math.atan(altura / Math.max(Math.abs(x2 - x1), 1e-9)) * 180 / Math.PI;
+    var colIzq = opciones.colgante === "izq";
+    var bMed = (fI.b + fD.b) / 2;
+    var theta = Math.atan(colIzq ? -bMed : bMed) * 180 / Math.PI;
+    var colganteAlto = colIzq ? signo > 0 : signo < 0;
+    var r = {
+      izq: fI, der: fD, cara: fC, xCresta: signo > 0 ? x1 : x2, xBase: signo > 0 ? x2 : x1, x1: x1, x2: x2, xMedio: xm,
+      vs: Math.abs(vsM), vsX1: Math.abs(vsEn(x1)), vsX2: Math.abs(vsEn(x2)),
+      altura: altura, pendienteCara: pendCara, theta: theta,
+      pendientes: [Math.atan(fI.b) * 180 / Math.PI, Math.atan(fD.b) * 180 / Math.PI],
+      tipo: colganteAlto ? "inversa" : "normal",
+      paralelas: Math.abs(Math.atan(fI.b) - Math.atan(fD.b)) * 180 / Math.PI
+    };
+    if (opciones.buzamiento && validarDist(opciones.buzamiento)) {
+      var n = opciones.n || 50000, rnd = generador(opciones.semilla || 31);
+      var sB = muestreador(opciones.buzamiento, rnd);
+      var lo = Math.min(x1, x2), hi = Math.max(x1, x2);
+      var vsS = new Array(n), dS = new Array(n), tS = new Array(n), hS = new Array(n);
+      for (var i = 0; i < n; i++) {
+        var x0 = lo + (hi - lo) * rnd();
+        var se = Math.sqrt(fI.se(x0) * fI.se(x0) + fD.se(x0) * fD.se(x0));
+        var v = Math.abs(vsEn(x0) + se * normalEstandar(rnd));
+        var bI = fI.b + fI.seB * normalEstandar(rnd), bD = fD.b + fD.seB * normalEstandar(rnd);
+        var th = Math.atan(colIzq ? -(bI + bD) / 2 : (bI + bD) / 2) * 180 / Math.PI;
+        var res = netoDesdeSeparacion(v, sB(), th);
+        vsS[i] = v;
+        dS[i] = res ? res.neto : NaN; tS[i] = res ? res.salto : NaN; hS[i] = res ? res.horizontal : NaN;
+      }
+      r.mc = { vs: resumen(vsS), neto: resumen(dS), salto: resumen(tS), horizontal: resumen(hS) };
+      r.mc.descartadas = n - r.mc.neto.n;
+    }
+    return r;
+  }
+  // Lee un perfil pegado como texto: dos columnas (distancia y cota) por línea.
+  function leerPerfil(texto) {
+    var pts = [];
+    String(texto || "").split(/\r?\n/).forEach(function (l) {
+      l = l.trim();
+      // Con tabuladores, punto y coma o espacios como separador, la coma es decimal.
+      var c = (/[;\t\s]/.test(l) ? l.split(/[;\t\s]+/).map(function (x) { return x.replace(",", "."); }) : l.split(","))
+        .map(function (x) { return parseFloat(x); });
+      if (c.length >= 2 && isFinite(c[0]) && isFinite(c[1])) pts.push([c[0], c[1]]);
+    });
+    pts.sort(function (a, b) { return a[0] - b[0]; });
+    return pts;
+  }
+
   // Probabilidad con incertidumbre: Monte Carlo sobre μ, α y te (años desde el
   // último evento). Cada muestra da una probabilidad BPT y una de Poisson; se
   // reporta la distribución de esas probabilidades. La media de la distribución
@@ -727,6 +841,8 @@
     probabilidadBPT: probabilidadBPT, probabilidadPoisson: probabilidadPoisson,
     probabilidadMonteCarlo: probabilidadMonteCarlo,
     tasaMomento: tasaMomento, recurrenciaPorMomento: recurrenciaPorMomento,
-    recurrenciaMomentoMonteCarlo: recurrenciaMomentoMonteCarlo
+    recurrenciaMomentoMonteCarlo: recurrenciaMomentoMonteCarlo,
+    ajusteLineal: ajusteLineal, netoDesdeSeparacion: netoDesdeSeparacion,
+    analizarEscarpe: analizarEscarpe, leerPerfil: leerPerfil
   };
 });

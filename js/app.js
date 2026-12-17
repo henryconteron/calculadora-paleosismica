@@ -399,6 +399,88 @@
   });
 
   // ---------------------------------------------------------------------------
+  // Escarpe: separación vertical y desplazamiento neto desde un perfil
+  // ---------------------------------------------------------------------------
+  var ultimoEscarpe = null;
+  function calcEscarpe() {
+    var perfil = P.leerPerfil($("s-perfil").value);
+    var r0 = [num("s-i0"), num("s-i1")], r1 = [num("s-d0"), num("s-d1")], rc = [num("s-c0"), num("s-c1")];
+    var buz = num("s-buz"), sbuz = num("s-buz-s");
+    marcarInvalido("s-buz", isFinite(buz) && (buz <= 0 || buz > 90));
+    $("s-usar").hidden = true; ultimoEscarpe = null;
+    var listo = perfil.length >= 4 && r0.every(isFinite) && r1.every(isFinite);
+    if (!listo) {
+      $("s-res").innerHTML = $("s-perfil").value.trim() && perfil.length < 4 ? "<p class='error'>El perfil necesita al menos 4 puntos con dos números por línea.</p>" : "";
+      $("s-graf").innerHTML = ""; return;
+    }
+    var dBuz = buz > 0 && buz <= 90 ? (sbuz > 0 ? { tipo: "normal", media: buz, sigma: sbuz } : { tipo: "fijo", valor: buz }) : null;
+    var r = P.analizarEscarpe(perfil, { izq: r0, der: r1, cara: rc.every(isFinite) ? rc : null }, { colgante: $("s-colgante").value, buzamiento: dBuz, n: 50000, semilla: 2026 });
+    if (!r || r.error) { $("s-res").innerHTML = "<p class='error'>" + esc(r ? r.error : "No se pudo analizar el perfil.") + "</p>"; $("s-graf").innerHTML = ""; return; }
+    ultimoEscarpe = r;
+    var html = "<div class='cifras'>" +
+      "<div class='cifra destacada'><span>Separación vertical (mitad de la cara)</span><b>" + f(r.vs, 2) + " <small>m</small></b></div>" +
+      "<div class='cifra'><span>VS en cresta y base</span><b>" + f(Math.min(r.vsX1, r.vsX2), 2) + " – " + f(Math.max(r.vsX1, r.vsX2), 2) + "</b></div>" +
+      "<div class='cifra'><span>Altura del escarpe</span><b>" + f(r.altura, 2) + " <small>m</small></b></div>" +
+      "<div class='cifra'><span>Pendiente máxima de la cara</span><b>" + f(r.pendienteCara, 1) + "°</b></div>" +
+      "<div class='cifra'><span>Pendiente del terreno θ</span><b>" + f(r.theta, 1) + "°</b></div>" +
+      "</div>";
+    if (r.mc) {
+      html += "<div class='cifras'>" +
+        "<div class='cifra destacada'><span>Desplazamiento neto D (mediana)</span><b>" + f(r.mc.neto.mediana, 2) + " <small>m</small></b></div>" +
+        "<div class='cifra'><span>D, intervalo 95 %</span><b>" + f(r.mc.neto.p025, 2) + " – " + f(r.mc.neto.p975, 2) + "</b></div>" +
+        "<div class='cifra'><span>Salto vertical</span><b>" + f(r.mc.salto.mediana, 2) + " <small>m</small></b></div>" +
+        "<div class='cifra'><span>Componente horizontal</span><b>" + f(r.mc.horizontal.mediana, 2) + " <small>m</small></b></div>" +
+        "</div>";
+      $("s-usar").hidden = false;
+    }
+    html += "<p class='nota'>El bloque colgante está " + (r.tipo === "normal" ? "hundido: geometría de falla normal" : "levantado: geometría de falla inversa") + ". θ se mide en la dirección de buzamiento (positivo si el terreno sube hacia el bloque colgante). " +
+      "D = VS·cos θ / sen(δ + θ). El intervalo incluye dónde se mide VS sobre la cara, el error de los ajustes y la incertidumbre del buzamiento.</p>";
+    if (r.paralelas > 3) html += "<p class='aviso'>Las dos superficies difieren en " + f(r.paralelas, 1) + "° de pendiente: VS cambia mucho según dónde se mida. Revisa los tramos o si el escarpe es compuesto.</p>";
+    if (r.mc && r.mc.descartadas) html += "<p class='aviso'>" + r.mc.descartadas + " muestras dan δ + θ ≤ 0 y se descartaron.</p>";
+    $("s-res").innerHTML = html;
+    // Gráfico: perfil y rectas ajustadas
+    var xs = perfil.map(function (p) { return p[0]; }), zs = perfil.map(function (p) { return p[1]; });
+    var xa = Math.min.apply(null, xs), xb = Math.max.apply(null, xs);
+    var zmin = Math.min.apply(null, zs), zmax = Math.max.apply(null, zs), pad = (zmax - zmin) * 0.15 || 1;
+    var series = [
+      { etiqueta: "Perfil", puntos: perfil, clase: "s-WC94" },
+      { etiqueta: "Superficie izquierda", puntos: [[xa, r.izq.z(xa)], [Math.max(r.x1, r.x2), r.izq.z(Math.max(r.x1, r.x2))]], clase: "s-TMG17", trazo: "discontinua" },
+      { etiqueta: "Superficie derecha", puntos: [[Math.min(r.x1, r.x2), r.der.z(Math.min(r.x1, r.x2))], [xb, r.der.z(xb)]], clase: "s-L10", trazo: "discontinua" }
+    ];
+    if (r.cara) series.push({ etiqueta: "Cara", puntos: [[r.x1, r.cara.z(r.x1)], [r.x2, r.cara.z(r.x2)]], clase: "s-HB02", trazo: "discontinua" });
+    G.curvas($("s-graf"), series, {
+      titulo: "Perfil del escarpe", etqX: "Distancia (m)", etqY: "Cota (m)",
+      dominioX: [xa, xb], dominioY: [zmin - pad, zmax + pad],
+      guias: [{ x: r.xMedio, texto: "VS" }]
+    });
+  }
+  escuchar(["s-perfil", "s-i0", "s-i1", "s-c0", "s-c1", "s-d0", "s-d1", "s-colgante", "s-buz", "s-buz-s"], demorar(calcEscarpe, 250));
+  $("s-ejemplo").addEventListener("click", function () {
+    // Escarpe normal sintético: D = 2.5 m, δ = 60°, terreno que baja 5° hacia el bloque colgante, cara degradada.
+    var d = 60 * Math.PI / 180, t = Math.tan(-5 * Math.PI / 180), D = 2.5, lin = [];
+    for (var x = 0; x <= 80; x += 2) {
+      var zF = 1000 + (x - 40) * t, zH = 1000 + (x - 40 - D * Math.cos(d)) * t - D * Math.sin(d), z;
+      if (x <= 34) z = zF; else if (x >= 46) z = zH;
+      else z = 1000 + (34 - 40) * t + ((1000 + (46 - 40 - D * Math.cos(d)) * t - D * Math.sin(d)) - (1000 + (34 - 40) * t)) * (x - 34) / 12;
+      lin.push(x + " " + (z + 0.03 * Math.sin(x * 1.7)).toFixed(2));
+    }
+    $("s-perfil").value = lin.join("\n");
+    $("s-i0").value = 0; $("s-i1").value = 30; $("s-c0").value = 37; $("s-c1").value = 43; $("s-d0").value = 50; $("s-d1").value = 80;
+    $("s-colgante").value = "der"; $("s-buz").value = 60; $("s-buz-s").value = 5;
+    calcEscarpe();
+  });
+  $("s-usar").addEventListener("click", function () {
+    var r = ultimoEscarpe;
+    if (!r || !r.mc) return;
+    $("t-medida").value = "neto"; $("t-medida").dispatchEvent(new Event("change"));
+    $("t-D-tipo").value = "normal"; $("t-D-tipo").dispatchEvent(new Event("change"));
+    $("t-D-1").value = r.mc.neto.mediana.toFixed(2);
+    $("t-D-2").value = ((r.mc.neto.p84 - r.mc.neto.p16) / 2).toFixed(2);
+    abrir("tasa");
+    calcTasa();
+  });
+
+  // ---------------------------------------------------------------------------
   // Recurrencia
   // ---------------------------------------------------------------------------
   var ultimaRec = null;

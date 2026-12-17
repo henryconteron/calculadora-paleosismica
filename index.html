@@ -21,6 +21,7 @@
       <button role="tab" data-panel="magnitud" class="activa" aria-selected="true">Magnitud</button>
       <button role="tab" data-panel="inversa" aria-selected="false">Desde M</button>
       <button role="tab" data-panel="momento" aria-selected="false">Momento</button>
+      <button role="tab" data-panel="campo" aria-selected="false">Escarpe y trinchera</button>
       <button role="tab" data-panel="tasa" aria-selected="false">Tasa</button>
       <button role="tab" data-panel="recurrencia" aria-selected="false">Recurrencia y probabilidad</button>
       <button role="tab" data-panel="metodologia" aria-selected="false">Metodología</button>
@@ -140,6 +141,27 @@
           <label class="campo">Mw<input type="number" id="o-Mw" step="0.1" inputmode="decimal" value="7.0"></label>
           <div id="o-conv" class="resumen en-linea"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- ================= ESCARPE Y TRINCHERA ================= -->
+    <section id="campo" class="panel" role="tabpanel">
+      <div class="tarjeta">
+        <div class="tit-tarjeta"><h2>Separación vertical desde un perfil topográfico</h2><div class="acciones"><button class="boton suave" id="s-ejemplo" type="button">Cargar ejemplo</button></div></div>
+        <p class="nota">Pega el perfil perpendicular al escarpe (distancia y cota en metros, una pareja por línea). Indica qué tramos son la superficie a cada lado y, si quieres, la cara del escarpe. Se ajusta una recta a cada tramo y la separación vertical se mide entre las superficies proyectadas en la mitad de la cara.</p>
+        <label class="campo ancho">Perfil (x, z en m)<textarea id="s-perfil" rows="6" inputmode="decimal" placeholder="0 1250.4&#10;2 1250.2&#10;4 1250.1"></textarea></label>
+        <div class="rejilla-entradas">
+          <div class="campo-doble"><span>Superficie izquierda: x desde – hasta</span><input type="number" id="s-i0" step="any" inputmode="decimal" aria-label="Inicio de la superficie izquierda"><input type="number" id="s-i1" step="any" inputmode="decimal" aria-label="Fin de la superficie izquierda"></div>
+          <div class="campo-doble"><span>Cara del escarpe (opcional)</span><input type="number" id="s-c0" step="any" inputmode="decimal" aria-label="Inicio de la cara"><input type="number" id="s-c1" step="any" inputmode="decimal" aria-label="Fin de la cara"></div>
+          <div class="campo-doble"><span>Superficie derecha: x desde – hasta</span><input type="number" id="s-d0" step="any" inputmode="decimal" aria-label="Inicio de la superficie derecha"><input type="number" id="s-d1" step="any" inputmode="decimal" aria-label="Fin de la superficie derecha"></div>
+          <label class="campo">Bloque colgante
+            <select id="s-colgante"><option value="der">A la derecha del perfil</option><option value="izq">A la izquierda del perfil</option></select>
+          </label>
+          <div class="campo-doble"><span>Buzamiento de la falla (°)</span><input type="number" id="s-buz" min="0" max="90" step="any" inputmode="decimal" value="60"><input type="number" id="s-buz-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre del buzamiento"></div>
+        </div>
+        <div id="s-res" class="resumen"></div>
+        <div id="s-graf" class="grafico-cont"></div>
+        <div class="acciones"><button class="boton suave" id="s-usar" type="button" hidden>Usar el desplazamiento neto en la tasa</button></div>
       </div>
     </section>
 
@@ -297,6 +319,9 @@
         <p>Como \(v\) es un cociente, su distribución es asimétrica aunque \(D\) y \(t\) sean normales. Siguiendo a Zechar y Frankel (2009), la calculadora la estima por Monte Carlo: toma \(N\) muestras de \(D\), \(t\) y, si aplica, \(\delta\), calcula \(v_i = D_i/t_i\) y reporta la mediana y los percentiles 2.5, 16, 84 y 97.5. Las normales se truncan en cero por rechazo, porque desplazamientos y edades son positivos. Para comparar se muestra también la aproximación de primer orden:</p>
         <p class="ecuacion">\[ \frac{\sigma_v}{v} \approx \sqrt{\left(\frac{\sigma_D}{D}\right)^2 + \left(\frac{\sigma_t}{t}\right)^2} \]</p>
         <p>El generador es pseudoaleatorio con semilla (mulberry32 y Box–Muller), así que el mismo cálculo da siempre el mismo resultado.</p>
+        <p><b>Escarpes en terreno inclinado</b> (Caskey, 1995). En un perfil perpendicular al rumbo se ajusta por mínimos cuadrados una recta \(z = a + bx\) a cada superficie desplazada y, si se indica, otra a la cara del escarpe. La cresta y la base son las intersecciones de la cara con cada superficie, y la separación vertical \(VS\) es la diferencia entre las dos superficies proyectadas en la mitad de la cara. La altura del escarpe (cresta menos base) solo es igual a \(VS\) en terreno plano. Si el terreno tiene pendiente \(\theta\) en la dirección de buzamiento (positiva si sube hacia el bloque colgante), la geometría en el plano perpendicular al rumbo da, para fallas normales e inversas:</p>
+        <p class="ecuacion">\[ VS = D\,(\sin\delta + \cos\delta\,\tan\theta) \;\Rightarrow\; D = \frac{VS\,\cos\theta}{\sin(\delta + \theta)}, \qquad \text{salto} = D\sin\delta, \qquad \text{componente horizontal} = D\cos\delta \]</p>
+        <p>Con \(\theta = 0\) se recupera \(D = VS/\sin\delta\). Cuando el terreno baja hacia el bloque colgante (\(\theta &lt; 0\)), \(VS\) subestima el salto y la altura del escarpe lo sobrestima. La incertidumbre se propaga por Monte Carlo con tres fuentes: el punto de la cara donde se mide \(VS\) (uniforme entre cresta y base), el error estándar de la predicción de cada recta y de su pendiente, y el buzamiento. Se supone deslizamiento puro según buzamiento y superficies planas; un escarpe compuesto o con relleno de colapso necesita interpretación aparte. La rutina se comprueba con perfiles sintéticos de \(D\), \(\delta\) y \(\theta\) conocidos (fallas normales e inversas, terreno a favor y en contra), donde recupera \(D\) exacto.</p>
 
         <h3>5. Intervalo de recurrencia</h3>
         <p>Desde la tasa: \(T = D_e / v\), propagado por Monte Carlo. Desde \(n\) eventos datados \(t_1 &lt; \dots &lt; t_n\) (años AP):</p>

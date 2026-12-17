@@ -232,4 +232,31 @@ const rmn = P.recurrenciaMomentoMonteCarlo({ Mw: { tipo: "normal", media: 7.2, s
 cerca(Math.log10(rmn.mediana), Math.log10(rm.intervalo), 0.005, "MC momento mediana");
 cerca(Math.log10(rmn.p84 / rmn.mediana), 0.15, 0.005, "MC momento 1σ en log = 1,5·σ_Mw");
 
+// --- Escarpes: perfil sintético con D, δ y θ conocidos ---
+cerca(P.netoDesdeSeparacion(2, 60, 0).neto, 2 / Math.sin(Math.PI / 3), 1e-12, "θ = 0 equivale a VS/sen δ");
+function perfilSintetico(D, buz, theta, normal) {
+  const d = buz * Math.PI / 180, t = Math.tan(theta * Math.PI / 180), pts = [];
+  const zF = x => x * t;                                       // bloque de piso (izquierda)
+  const zH = normal ? x => (x - D * Math.cos(d)) * t - D * Math.sin(d) : x => (x + D * Math.cos(d)) * t + D * Math.sin(d);
+  for (let x = -60; x <= 60; x += 1) {
+    let z;
+    if (x <= -5) z = zF(x); else if (x >= 5) z = zH(x);
+    else z = zF(-5) + (zH(5) - zF(-5)) * (x + 5) / 10;           // cara degradada
+    pts.push([x, z]);
+  }
+  return pts;
+}
+for (const [th, normal] of [[-6, true], [4, true], [-6, false], [8, false], [0, true]]) {
+  const e = P.analizarEscarpe(perfilSintetico(3, 55, th, normal), { izq: [-60, -10], der: [10, 60], cara: [-3, 3] }, { colgante: "der", buzamiento: { tipo: "fijo", valor: 55 }, n: 200 });
+  cerca(e.theta, th, 1e-9, "Escarpe θ (" + th + "°)");
+  cerca(e.mc.neto.mediana, 3, 1e-6, "Escarpe recupera D = 3 m (θ " + th + "°, " + (normal ? "normal" : "inversa") + ")");
+  assert.strictEqual(e.tipo, normal ? "normal" : "inversa"); ok++;
+}
+// Perfil espejado (bloque colgante a la izquierda) da lo mismo.
+const esp = perfilSintetico(3, 55, -6, true).map(p => [-p[0], p[1]]).sort((a, b) => a[0] - b[0]);
+cerca(P.analizarEscarpe(esp, { izq: [-60, -10], der: [10, 60], cara: [-3, 3] }, { colgante: "izq", buzamiento: { tipo: "fijo", valor: 55 }, n: 50 }).mc.neto.mediana, 3, 1e-6, "Escarpe espejado");
+cerca(P.leerPerfil("0;10,5\n1;11,25").length, 2, 0, "Perfil con coma decimal");
+cerca(P.leerPerfil("1\t2,5\n0 3,5")[0][1], 3.5, 1e-12, "Perfil ordenado por x");
+cerca(P.leerPerfil("0,10.5\n1,11")[1][1], 11, 1e-12, "Perfil CSV");
+
 console.log(`Todas las pruebas pasaron (${ok} comprobaciones).`);
