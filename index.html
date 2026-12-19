@@ -220,9 +220,9 @@
 2 1250.2
 4 1250.1"></textarea></label>
           <div class="rejilla-entradas">
-          <div class="campo-doble"><span>Superficie izquierda: x desde – hasta</span><input type="number" id="s-i0" step="any" inputmode="decimal" aria-label="Inicio de la superficie izquierda"><input type="number" id="s-i1" step="any" inputmode="decimal" aria-label="Fin de la superficie izquierda"></div>
-          <div class="campo-doble"><span>Cara del escarpe (opcional)</span><input type="number" id="s-c0" step="any" inputmode="decimal" aria-label="Inicio de la cara"><input type="number" id="s-c1" step="any" inputmode="decimal" aria-label="Fin de la cara"></div>
-          <div class="campo-doble"><span>Superficie derecha: x desde – hasta</span><input type="number" id="s-d0" step="any" inputmode="decimal" aria-label="Inicio de la superficie derecha"><input type="number" id="s-d1" step="any" inputmode="decimal" aria-label="Fin de la superficie derecha"></div>
+          <div class="campo-doble iguales"><span>Superficie izquierda: x desde – hasta</span><input type="number" id="s-i0" step="any" placeholder="desde (m)" inputmode="decimal" aria-label="Inicio de la superficie izquierda"><input type="number" id="s-i1" step="any" placeholder="hasta (m)" inputmode="decimal" aria-label="Fin de la superficie izquierda"></div>
+          <div class="campo-doble iguales"><span>Cara del escarpe (opcional)</span><input type="number" id="s-c0" step="any" placeholder="desde (m)" inputmode="decimal" aria-label="Inicio de la cara"><input type="number" id="s-c1" step="any" placeholder="hasta (m)" inputmode="decimal" aria-label="Fin de la cara"></div>
+          <div class="campo-doble iguales"><span>Superficie derecha: x desde – hasta</span><input type="number" id="s-d0" step="any" placeholder="desde (m)" inputmode="decimal" aria-label="Inicio de la superficie derecha"><input type="number" id="s-d1" step="any" placeholder="hasta (m)" inputmode="decimal" aria-label="Fin de la superficie derecha"></div>
           <label class="campo">Bloque colgante
             <select id="s-colgante"><option value="der">A la derecha del perfil</option><option value="izq">A la izquierda del perfil</option></select>
           </label>
@@ -263,7 +263,7 @@
             <select id="k-apriori"><option value="uniforme">Uniforme</option><option value="gr">Gutenberg-Richter</option></select>
           </label>
           <label class="campo">Valor b<input type="number" id="k-b" min="0" step="0.1" inputmode="decimal" value="1"></label>
-          <div class="campo-doble"><span>Rango de M (mín – máx)</span><input type="number" id="k-mmin" step="0.1" inputmode="decimal" value="5.5" aria-label="M mínima"><input type="number" id="k-mmax" step="0.1" inputmode="decimal" value="8.2" aria-label="M máxima"></div>
+          <div class="campo-doble iguales"><span>Rango de M (mín – máx)</span><input type="number" id="k-mmin" step="0.1" inputmode="decimal" value="5.5" aria-label="M mínima"><input type="number" id="k-mmax" step="0.1" inputmode="decimal" value="8.2" aria-label="M máxima"></div>
           <label class="campo">Probabilidad de ruptura en superficie
             <select id="k-rup"><option value="si">Incluir (Wells y Coppersmith, 1993)</option><option value="no">No incluir</option></select>
           </label>
