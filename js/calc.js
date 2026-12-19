@@ -39,6 +39,10 @@
       completa: "Leonard, M. (2010). Earthquake fault scaling: Self-consistent relating of rupture length, width, average displacement, and moment release. Bulletin of the Seismological Society of America, 100(5A), 1971–1988.",
       doi: "https://doi.org/10.1785/0120090189"
     },
+    L14: {
+      corta: "Leonard (2014)",
+      completa: "Leonard, M. (2014). Self-consistent earthquake fault-scaling relations: Update and extension to stable continental strike-slip faults. Bulletin of the Seismological Society of America, 104(6), 2953–2965."
+    },
     HB02: {
       corta: "Hanks y Bakun (2002)",
       completa: "Hanks, T. C., y Bakun, W. H. (2002). A bilinear source-scaling model for M–log A observations of continental earthquakes. Bulletin of the Seismological Society of America, 92(5), 1841–1846.",
@@ -271,7 +275,8 @@
     };
   }
 
-  function magnitudL10(param, clase, valor, sValor) {
+  // tipo (opcional): tipo de falla elegido, para avisar si SCR se aplica a rumbo.
+  function magnitudL10(param, clase, valor, sValor, tipo) {
     var c = L10[param] && L10[param][clase];
     if (!c || !esPositivo(valor)) return null;
     var M = c.a * log10(valor) + c.b;
@@ -279,13 +284,15 @@
     var avisos = ["La tabla 6 de la fuente no reporta desviación estándar; σ solo refleja la entrada."];
     var rango = null;
     if (clase === "SS" && (param === "RLD" || param === "SRL")) {
-      rango = [3.4, 45];
-      if (fueraDeRango(rango, valor)) avisos.push("Para rumbo, la relación con la longitud se planteó para unos 3.4–45 km; por encima, la fuente propone otro régimen de escalamiento.");
+      // Tabla 5 de la fuente: RLD entre 3.4 y 45 km; SRL entre 3.4 y 65 km.
+      rango = param === "RLD" ? [3.4, 45] : [3.4, 65];
+      if (fueraDeRango(rango, valor)) avisos.push("Para rumbo, la fuente plantea esta relación para " + txtRango(rango, "km") + "; fuera de ese rango propone otro régimen de escalamiento.");
     }
-    if (clase === "DS" && (param === "RLD" || param === "SRL") && valor < 5.5) {
-      avisos.push("Para fallas según buzamiento, la relación con la longitud aplica a rupturas de más de unos 5.5 km.");
+    if (clase === "DS" && (param === "RLD" || param === "SRL") && valor < 5) {
+      avisos.push("Para fallas según buzamiento, la fuente aplica la relación con la longitud a rupturas de más de 5 km.");
     }
-    if (clase === "SCR" && param === "SRL") avisos.push("Para SCR la fuente asume SRL ≈ RLD y prefiere las relaciones basadas en M0.");
+    if (clase === "SCR" && param === "SRL") avisos.push("Para SCR la fuente supone SRL ≈ RLD porque los sismos son someros, y no prefiere esta relación.");
+    if (clase === "SCR" && tipo === "SS") avisos.push("Las relaciones SCR de Leonard (2010) salen de sismos de falla según buzamiento; Leonard (2014) señala que no hay datos de rumbo en SCR.");
     return {
       ref: "L10", param: param, tipo: clase, M: M,
       sigmaReg: null, sigmaEnt: sEnt, sigma: combinar(null, sEnt),
@@ -341,7 +348,7 @@
     opciones = opciones || {};
     var usar = opciones.usar || { WC94: true, L10: true, HB02: true, TMG17: true };
     var scr = !!opciones.scr;
-    var claseL10 = scr ? "SCR" : (tipo === "SS" ? "SS" : (tipo === "R" || tipo === "N" ? "DS" : null));
+    var claseL10 = tipo === "SZ" ? null : scr ? "SCR" : (tipo === "SS" ? "SS" : (tipo === "R" || tipo === "N" ? "DS" : null));
     var res = [];
     PARAMS.forEach(function (p) {
       var e = entradas[p];
@@ -350,7 +357,7 @@
       if (!esPositivo(v)) return;
       var r;
       if (usar.WC94 && (r = magnitudWC94(p, tipo, v, s))) res.push(r);
-      if (usar.L10 && claseL10 && L10[p] && (r = magnitudL10(p, claseL10, v, s))) res.push(r);
+      if (usar.L10 && claseL10 && L10[p] && (r = magnitudL10(p, claseL10, v, s, tipo))) res.push(r);
       if (usar.HB02 && p === "RA" && tipo === "SS" && !scr && (r = magnitudHB02(v, s))) res.push(r);
       if (usar.TMG17 && (r = magnitudTMG17(p, tipo, v, s))) res.push(r);
     });
@@ -806,13 +813,14 @@
   // ===========================================================================
   // Un desplazamiento medido en un punto, d, es el desplazamiento promedio de la
   // ruptura (AD) por un factor r = D/AD que depende de dónde cayó la trinchera:
-  //   d = AD · r,  log AD | M ~ N(a + b·M, σ)  (Wells y Coppersmith, 1994, tabla 2B)
+  //   d = AD · r,  log AD | M ~ N(a + b·M, σ)  (Wells y Coppersmith, 1994, tabla 2B;
+  //   para inversas, Moss et al., 2022)
   //   P(M | d) ∝ P(M) · P(ruptura | M) · ∫ p(r) · N(log d − log r; a + b·M, σ) dr
   // Modelos para r = D/AD:
   //   "youngs": gamma con forma y escala según x/L (Youngs et al., 2003; fallas normales):
   //             a = exp(−0.193 + 1.628 x/L), b = exp(0.009 − 0.476 x/L), 0 ≤ x/L ≤ 0.5.
   //   "moss":   gamma con forma 2.542 y escala 0.3934, todas las posiciones (Moss et al., 2022; inversas).
-  //   "sen":    perfil medio √sen(πx/L) normalizado a promedio 1 (UCERF2 y UCERF3; Field et al., 2014).
+  //   "sen":    perfil medio √sen(πx/L) normalizado a promedio 1 (usado en UCERF3; Field et al., 2014).
   // Si no se da x/L, se promedia sobre x/L uniforme (posición desconocida).
   function lnGamma(z) { // Lanczos, g = 7
     var c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
@@ -828,6 +836,9 @@
     if (!(x > 0)) return 0;
     return Math.exp((forma - 1) * Math.log(x) - x / escala - lnGamma(forma) - forma * Math.log(escala));
   }
+  // Moss et al. (2022), inversas y oblicuo-inversas, rupturas completas (n = 29):
+  // log AD = −2.87 + 0.416·M; error estándar 0.133, σ recomendada 0.2.
+  var MOSS22_AD = { a: -2.87, b: 0.416, s: 0.2 };
   var MEDIA_RAIZ_SEN = 0.7627597635; // ∫₀¹ √sen(πu) du
   function probRupturaSuperficial(M) { // Wells y Coppersmith (1993), 276 sismos
     var f = -12.51 + 2.053 * M;
@@ -867,8 +878,11 @@
     opciones = opciones || {};
     if (!esPositivo(d)) return null;
     var tipo = opciones.tipo || "ALL";
-    var tipoAD = tipo === "R" ? "ALL" : tipo;   // AD–M para inversas no es significativa en WC94
-    var coef = WC94_X.AD[tipoAD] || WC94_X.AD.ALL;
+    // AD–M: para inversas, la regresión de Moss et al. (2022) para rupturas completas
+    // (la de inversas de WC94 no es significativa); para el resto, WC94 tabla 2B.
+    var tipoAD = tipo === "R" ? "R" : (WC94_X.AD[tipo] ? tipo : "ALL");
+    var fuenteAD = tipo === "R" ? "M22" : "WC94";
+    var coef = tipo === "R" ? MOSS22_AD : WC94_X.AD[tipoAD];
     var modelo = opciones.modelo || (tipo === "R" ? "moss" : tipo === "N" ? "youngs" : "sen");
     var sMed = esPositivo(opciones.sigmaD) ? opciones.sigmaD / (d * Math.LN10) : 0;
     var sigma = Math.sqrt(coef.s * coef.s + sMed * sMed);
@@ -901,7 +915,7 @@
     return {
       M: Ms, densidad: post, moda: Ms[iModa], media: media,
       mediana: cuantil(0.5), p025: cuantil(0.025), p16: cuantil(0.16), p84: cuantil(0.84), p975: cuantil(0.975),
-      modelo: modelo, tipoAD: tipoAD, coef: coef, sigma: sigma,
+      modelo: modelo, tipoAD: tipoAD, fuenteAD: fuenteAD, coef: coef, sigma: sigma,
       enBorde: post[0] > 0.05 * post[iModa] || post[post.length - 1] > 0.05 * post[iModa]
     };
   }
@@ -1052,7 +1066,7 @@
 
   return {
     REFS: REFS, NOMBRES: NOMBRES, UNIDADES: UNIDADES, TIPOS: TIPOS, PARAMS: PARAMS,
-    WC94_M: WC94_M, WC94_X: WC94_X, TMG17: TMG17, L10: L10,
+    WC94_M: WC94_M, WC94_X: WC94_X, TMG17: TMG17, L10: L10, MOSS22_AD: MOSS22_AD,
     log10: log10,
     magnitudWC94: magnitudWC94, magnitudL10: magnitudL10, magnitudHB02: magnitudHB02,
     magnitudTMG17: magnitudTMG17, magnitudes: magnitudes, curva: curva,

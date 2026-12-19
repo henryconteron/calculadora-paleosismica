@@ -38,7 +38,7 @@ cerca(P.magnitudWC94("SRL", "SS", inv.valor).M, 7.0, 0.15, "Ida y vuelta SRL SS"
 cerca(P.magnitudL10("RA", "DS", 1000).M, 7.0, 1e-9, "L10 RA DS");
 cerca(P.magnitudL10("RA", "SS", 100).M, 5.99, 1e-9, "L10 RA SS");
 cerca(P.magnitudL10("RLD", "SS", 10).M, 1.67 + 4.17, 1e-9, "L10 RLD SS");
-assert.ok(P.magnitudL10("SRL", "SS", 100).avisos.some(a => a.includes("45 km"))); ok++;
+assert.ok(P.magnitudL10("SRL", "SS", 100).avisos.some(a => a.includes("65 km"))); ok++;
 
 // --- Hanks y Bakun (2002): continuidad en A = 537 km², M ≈ 6.71 ---
 cerca(P.magnitudHB02(537).M, 6.71, 0.01, "HB02 rama baja en 537");
@@ -313,6 +313,26 @@ assert.strictEqual(P.leerEdad("abc"), null); ok++;
   const m = P.recurrenciaEdadesMonteCarlo([{ tipo: "normal", media: 1000, sigma: 100 }, { tipo: "normal", media: 1000, sigma: 100 }], { n: 50000 });
   cerca(m.mu.media, 100 * Math.SQRT2 * Math.sqrt(2 / Math.PI), 2, "Edades traslapadas: orden impuesto");
   cerca(m.aceptacion, 0.5, 0.01, "Edades traslapadas: aceptación");
+})();
+
+// --- Auditoría: coeficientes verificados contra las tablas originales ---
+(function () {
+  // Thingbaijam et al. (2017), tabla 2: log D = a + b·Mw
+  const D = { R: [-3.156, 0.451, 0.149], SZ: [-4.226, 0.552, 0.171], N: [-4.967, 0.693, 0.195], SS: [-4.032, 0.558, 0.227] };
+  for (const t in D) { const c = P.TMG17[t].AD; assert.deepStrictEqual([c.a, c.b, c.s], D[t]); ok++; }
+  // Leonard (2010), tabla 6
+  const L = { RA: { DS: [1.0, 4.00], SS: [1.0, 3.99], SCR: [1.0, 4.19] }, RLD: { DS: [1.67, 4.24], SS: [1.67, 4.17], SCR: [1.67, 4.32] }, SRL: { DS: [1.52, 4.40], SS: [1.52, 4.33], SCR: [1.67, 4.32] } };
+  for (const p in L) for (const c in L[p]) { assert.deepStrictEqual([P.L10[p][c].a, P.L10[p][c].b], L[p][c]); ok++; }
+  // Moss et al. (2022): AD–M de inversas en la trinchera
+  const r = P.magnitudDesdeTrinchera(1.1, { tipo: "R" });
+  assert.strictEqual(r.fuenteAD, "M22"); assert.strictEqual(r.coef.a, -2.87); assert.strictEqual(r.coef.b, 0.416); ok += 3;
+  assert.strictEqual(P.magnitudDesdeTrinchera(1.1, { tipo: "N" }).fuenteAD, "WC94"); ok++;
+  // Leonard: rango de SRL en rumbo hasta 65 km; RLD hasta 45 km
+  assert.ok(!P.magnitudL10("SRL", "SS", 55).avisos.some(a => /fuera|régimen/.test(a))); ok++;
+  assert.ok(P.magnitudL10("RLD", "SS", 55).avisos.some(a => /régimen/.test(a))); ok++;
+  // SCR con rumbo avisa; subducción nunca usa Leonard
+  assert.ok(P.magnitudL10("RA", "SCR", 100, 0, "SS").avisos.some(a => /2014/.test(a))); ok++;
+  assert.ok(!P.magnitudes({ RA: 5000 }, "SZ", { scr: true }).some(r => r.ref === "L10")); ok++;
 })();
 
 console.log(`Todas las pruebas pasaron (${ok} comprobaciones).`);

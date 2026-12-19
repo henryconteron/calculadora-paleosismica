@@ -22,12 +22,12 @@ Los datos que escribes se guardan en tu navegador y se recuperan al volver. **Co
 
 - **Wells y Coppersmith (1994)**, tablas 2A y 2B: SRL, RLD, RW, RA, MD y AD para rumbo, inversa, normal y todos los tipos. Las relaciones de desplazamiento para fallas inversas no son significativas al 95 % según la propia fuente; la calculadora lo advierte.
 - **Thingbaijam, Mai y Goda (2017)**: RLD, RW, RA y AD para fallas inversas, normales, de rumbo y de subducción (regresión ortogonal general, invertible).
-- **Leonard (2010)**, tabla 6: área, longitud en el subsuelo y longitud superficial para fallas según buzamiento (DS), de rumbo (SS) y regiones continentales estables (SCR). La tabla no reporta σ.
+- **Leonard (2010)**, tabla 6: área, longitud en el subsuelo y longitud superficial para fallas según buzamiento (DS), de rumbo (SS) y regiones continentales estables (SCR). La tabla no reporta σ. Las relaciones SCR salen de fallas según buzamiento; si se eligen con rumbo, la calculadora avisa (Leonard, 2014).
 - **Hanks y Bakun (2002)**: modelo bilineal M–log A para sismos continentales de rumbo (cambio de pendiente en A = 537 km²).
 - **Hanks y Kanamori (1979)**, en la forma estándar IASPEI: Mw = (2/3)(log10 M0 − 9.1), con M0 en N·m.
 - **Incertidumbre**: propagación de primer orden, σ_total = √(σ_regresión² + σ_entrada²), y Monte Carlo con semilla reproducible (Zechar y Frankel, 2009).
 - **Probabilidad**: modelo BPT de Matthews et al. (2002), con α = 0,5 como valor genérico (Ellsworth et al., 1999), y modelo de Poisson. La incertidumbre de μ, α y del último evento se propaga por Monte Carlo y se reporta la probabilidad promedio con su intervalo.
-- **Trinchera**: P(M | d) con la relación AD–M de Wells y Coppersmith (1994), la distribución de D/AD a lo largo de la ruptura (Youngs et al., 2003; Moss et al., 2022; perfil √sen de UCERF3, Field et al., 2014) y la probabilidad de ruptura en superficie (Wells y Coppersmith, 1993), según Biasi y Weldon (2006).
+- **Trinchera**: P(M | d) con la relación AD–M de Wells y Coppersmith (1994) (para inversas, la de Moss et al., 2022), la distribución de D/AD a lo largo de la ruptura (Youngs et al., 2003; Moss et al., 2022; perfil √sen de UCERF3, Field et al., 2014) y la probabilidad de ruptura en superficie (Wells y Coppersmith, 1993), según Biasi y Weldon (2006).
 - **Escarpes**: separación vertical desde un perfil topográfico (rectas ajustadas a cada superficie y a la cara) y desplazamiento neto corregido por la pendiente del terreno, D = VS·cos θ / sen(δ + θ) (Caskey, 1995).
 - **Edades calibradas**: cada edad se muestrea de su distribución (normal, uniforme o curva de OxCal; Bronk Ramsey, 2009) y solo se conservan los juegos que respetan el orden de los eventos. Las muestras del último evento pasan a la probabilidad condicional.
 - **Balance de momento**: T = M0(Mmax) / (c·μ·L·W·v) (Brune, 1968; Wesnousky, 1986), con el desplazamiento por evento que implica.
@@ -54,11 +54,11 @@ Con Node.js instalado:
 node tests/pruebas.js
 ```
 
-Son 172 comprobaciones: cada ecuación contra su cálculo directo, sismos conocidos (Landers 1992, Hector Mine 1999, Tohoku 2011), la CDF de BPT contra integración numérica, la probabilidad Monte Carlo contra cuadratura de Simpson, el balance de momento contra el cálculo a mano, perfiles de escarpe sintéticos con desplazamiento conocido, la magnitud desde trinchera contra una simulación independiente, las edades con incertidumbre contra sus fórmulas analíticas (incluido el orden impuesto a edades traslapadas), y la media y desviación de las simulaciones Monte Carlo.
+Son 193 comprobaciones: cada ecuación contra su cálculo directo, sismos conocidos (Landers 1992, Hector Mine 1999, Tohoku 2011), la CDF de BPT contra integración numérica, la probabilidad Monte Carlo contra cuadratura de Simpson, el balance de momento contra el cálculo a mano, perfiles de escarpe sintéticos con desplazamiento conocido, la magnitud desde trinchera contra una simulación independiente, las edades con incertidumbre contra sus fórmulas analíticas (incluido el orden impuesto a edades traslapadas), y la media y desviación de las simulaciones Monte Carlo.
 
 ## Validación con casos publicados
 
-La calculadora reproduce cálculos de artículos publicados: magnitudes y tasas de la falla Pallatanga en Ecuador (Baize et al., 2020), el momento sísmico de Landers 1992 (Wald y Heaton, 1994) y probabilidades BPT de Parkfield (González et al., 2005) y de la sección Mojave de San Andreas (Neely et al., 2023). Los coeficientes de Wells y Coppersmith (1994) se compararon con sus tablas originales y los de Thingbaijam et al. (2017) con la implementación de OpenQuake. La tabla completa está en la pestaña Metodología.
+La calculadora reproduce cálculos de artículos publicados: magnitudes y tasas de la falla Pallatanga en Ecuador (Baize et al., 2020), el momento sísmico de Landers 1992 (Wald y Heaton, 1994) y probabilidades BPT de Parkfield (González et al., 2005) y de la sección Mojave de San Andreas (Neely et al., 2023). Cada coeficiente se comparó con la tabla del artículo original (Wells y Coppersmith, 1994; Thingbaijam et al., 2017; Leonard, 2010; Hanks y Bakun, 2002; Youngs et al., 2003; Moss et al., 2022), y los de Thingbaijam et al. además con la implementación de OpenQuake. La tabla completa está en la pestaña Metodología.
 
 ## Uso local
 

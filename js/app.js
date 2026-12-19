@@ -503,8 +503,9 @@
       "<div class='cifra'><span>Intervalo 68 %</span><b>" + f(r.p16, 2) + " – " + f(r.p84, 2) + "</b></div>" +
       "<div class='cifra'><span>Intervalo 95 %</span><b>" + f(r.p025, 2) + " – " + f(r.p975, 2) + "</b></div>" +
       "</div><p class='nota'>D/AD: " + NOMBRE_MODELO[r.modelo] + (r.modelo === "moss" ? ", todas las posiciones" : base.xL !== null ? ", en x/L = " + base.xL : ", posición desconocida") +
-      ". AD–M: Wells y Coppersmith (1994), " + P.TIPOS[r.tipoAD] + " (log AD = " + r.coef.a + " + " + r.coef.b + "·M, σ = " + f(r.sigma, 2) + ")." +
-      (tipo === "R" ? " Para inversas se usa la relación de todos los tipos, porque la de inversas no es significativa." : "") + "</p>";
+      ". AD–M: " + (r.fuenteAD === "M22" ? "Moss et al. (2022), inversas, rupturas completas" : "Wells y Coppersmith (1994), " + P.TIPOS[r.tipoAD]) +
+      " (log AD = " + r.coef.a + " + " + r.coef.b + "·M; σ total = " + f(r.sigma, 2) + ")." +
+      (r.fuenteAD === "M22" ? " La regresión AD–M de inversas de Wells y Coppersmith (1994) no es significativa al 95 %." : "") + "</p>";
     if (r.enBorde) html += "<p class='aviso'>La distribución llega a los límites del rango de M, así que el resultado depende de ellos. Fija la M máxima con la longitud de la falla (pestaña Magnitud) y compara con la previa de Gutenberg-Richter.</p>";
     if (base.xL !== null && r.modelo === "moss") html += "<p class='nota'>La gamma de Moss et al. (2022) usada aquí agrupa todas las posiciones; x/L no cambia el resultado.</p>";
     $("k-res").innerHTML = html;
@@ -520,9 +521,11 @@
       [(opc.apriori === "gr" ? "Gutenberg-Richter" : "Uniforme") + " (elegida)", f(r.mediana, 2), f(r.p025, 2) + " – " + f(r.p975, 2)],
       [(opc.apriori === "gr" ? "Uniforme" : "Gutenberg-Richter (b = " + base.bGR + ")"), otra ? f(otra.mediana, 2) : "—", otra ? f(otra.p025, 2) + " – " + f(otra.p975, 2) : "—"]
     ];
-    var ad = P.magnitudWC94("AD", r.tipoAD, d), md = P.magnitudWC94("MD", tipo === "R" ? "ALL" : tipo, d);
-    if (ad) filas.push(["Tomando d como AD (WC94)", f(ad.M, 2), f(ad.M - 2 * ad.sigma, 2) + " – " + f(ad.M + 2 * ad.sigma, 2)]);
-    if (md) filas.push(["Tomando d como MD (WC94)", f(md.M, 2), f(md.M - 2 * md.sigma, 2) + " – " + f(md.M + 2 * md.sigma, 2)]);
+    var tWC = tipo === "R" ? "ALL" : tipo;
+    var ad = P.magnitudWC94("AD", tWC, d), md = P.magnitudWC94("MD", tWC, d);
+    var etq = " (WC94, " + P.TIPOS[tWC].toLowerCase() + ")";
+    if (ad) filas.push(["Tomando d como AD" + etq, f(ad.M, 2), f(ad.M - 2 * ad.sigma, 2) + " – " + f(ad.M + 2 * ad.sigma, 2)]);
+    if (md) filas.push(["Tomando d como MD" + etq, f(md.M, 2), f(md.M - 2 * md.sigma, 2) + " – " + f(md.M + 2 * md.sigma, 2)]);
     $("k-comp").innerHTML = "<caption>Comparación. Las dos últimas filas suponen que la trinchera midió justo el promedio o el máximo; la estimación bayesiana no lo supone.</caption>" +
       tabla(["Estimación", "Mw (mediana)", "Intervalo 95 %"], filas);
   }
@@ -825,7 +828,7 @@
         filas.push([p, P.TIPOS[t], c.a.toFixed(2), c.b.toFixed(2), c.s.toFixed(2), c.n, c.rangoX ? c.rangoX.join("–") : "—", c.rangoM.join("–") + (c.noSig ? " *" : "")]);
       });
     });
-    $("met-wc94").innerHTML = "<caption>Wells y Coppersmith (1994), tabla 2A: M = a + b·log X. * No significativa al 95 %.</caption>" +
+    $("met-wc94").innerHTML = "<caption>Wells y Coppersmith (1994), tablas 2A y 2B: M = a + b·log X. * No significativa al 95 %.</caption>" +
       tabla(["X", "Tipo", "a", "b", "σ", "n", "Rango de X", "Rango de M"], filas);
     var f2 = [];
     ["R", "N", "SS", "SZ"].forEach(function (t) {
