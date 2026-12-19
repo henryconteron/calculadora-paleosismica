@@ -178,7 +178,7 @@ input.invalido { border-color: var(--error); background: color-mix(in srgb, var(
 
 .rejilla-entradas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 16px; margin: 10px 0 4px; }
 .rejilla-entradas .campo { min-width: 0; }
-.campo-doble { display: grid; grid-template-columns: 1fr 104px; gap: 4px 8px; align-items: end; }
+.campo-doble { display: grid; grid-template-columns: 1fr 128px; gap: 4px 8px; align-items: end; }
 .campo-doble > span:not(.con-unidad) { grid-column: 1 / -1; font-size: .9rem; color: var(--suave); }
 
 .rejilla-dist { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin: 10px 0; }
@@ -275,7 +275,7 @@ svg.grafico { width: 100%; height: auto; display: block; font-family: inherit; }
   .tarjeta { padding: 14px; border-radius: 10px; }
   .fila select, .fila .campo input { min-width: 0; width: 100%; }
   .fila .campo { flex: 1 1 140px; }
-  .campo-doble { grid-template-columns: 1fr 88px; }
+  .campo-doble { grid-template-columns: 1fr 112px; }
   .cifra b { font-size: 1.1rem; }
   th, td { padding: 6px 8px; }
 }

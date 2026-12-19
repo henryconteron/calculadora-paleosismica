@@ -13,7 +13,7 @@
         <defs>
           <clipPath id="logo-izq"><polygon points="0,0 40,0 24,48 0,48"/></clipPath>
           <clipPath id="logo-der"><polygon points="40,0 64,0 64,48 24,48"/></clipPath>
-          <g id="logo-capas"><rect class="l-c1" x="0" y="8" width="64" height="10"/><rect class="l-c2" x="0" y="18" width="64" height="10"/><rect class="l-c3" x="0" y="28" width="64" height="28"/></g>
+          <g id="logo-capas"><rect fill="#d9b38c" class="l-c1" x="0" y="8" width="64" height="10"/><rect fill="#b5764a" class="l-c2" x="0" y="18" width="64" height="10"/><rect fill="#7c5a43" class="l-c3" x="0" y="28" width="64" height="28"/></g>
         </defs>
         <g clip-path="url(#logo-der)"><use href="#logo-capas"/></g>
         <g clip-path="url(#logo-izq)"><use href="#logo-capas" transform="translate(0,9)"/></g>
@@ -92,7 +92,7 @@
         <div class="vacio">
           <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 30 L26 30 L34 14 L62 14" class="v-sup"></path><path d="M26 38 L34 6" class="v-falla"></path><path d="M2 36 L24 36 M36 22 L62 22" class="v-capa"></path></svg>
           <p>Escribe tus datos y aquí aparecen los resultados.</p>
-          <button class="boton suave" type="button" data-ejemplo="magnitud">Probar con un ejemplo</button>
+          <button class="boton suave" type="button" data-ejemplo="magnitud">Probar con Landers 1992</button>
         </div>
         <div class="tarjeta" id="m-salida" hidden="">
         <div class="tit-tarjeta">
@@ -178,7 +178,7 @@
             <label class="campo">Buzamiento (°)<input type="number" id="o-buz" min="0" max="90" step="any" inputmode="decimal"></label>
             <button class="boton" id="o-calcW" type="button">Usar este W</button>
           </div>
-          <p class="nota" id="o-Wcalc">\(W = (z_{base} - z_{tope}) / \sin\delta\)</p>
+          <p class="nota" id="o-Wcalc">\(W = (z_{\mathrm{base}} - z_{\mathrm{tope}}) / \sin\delta\)</p>
         </details>
       </div>
         </div>
@@ -364,7 +364,7 @@
 
       <div class="tarjeta">
         <h2>Intervalo de recurrencia por balance de momento</h2>
-        <p class="nota">Si la falla libera toda su tasa de momento \(\dot M_0 = c\,\mu L W v\) en sismos de magnitud \(M_{max}\), el intervalo es \(T = M_0(M_{max})/\dot M_0\) (Brune, 1968; Wesnousky, 1986). \(c\) es el acoplamiento sísmico: la fracción de la tasa que se libera en sismos.</p>
+        <p class="nota">Si la falla libera toda su tasa de momento \(\dot M_0 = c\,\mu L W v\) en sismos de magnitud \(M_{\mathrm{max}}\), el intervalo es \(T = M_0(M_{\mathrm{max}})/\dot M_0\) (Brune, 1968; Wesnousky, 1986). \(c\) es el acoplamiento sísmico: la fracción de la tasa que se libera en sismos.</p>
         
         
         
@@ -520,8 +520,8 @@
         <p>El cambio de pendiente refleja la saturación del ancho de ruptura en el espesor sismogénico. Las dos ramas coinciden en \(M \approx 6.71\).</p>
 
         <p><b>Desplazamiento en trinchera</b> (Biasi y Weldon, 2006). Un desplazamiento \(d\) medido en un punto es el promedio de la ruptura por un factor \(r = D/AD\) que depende de la posición. Con la regla de Bayes:</p>
-        <p class="ecuacion">\[ P(M \mid d) \propto P(M)\; P_{sup}(M) \int_0^\infty p(r)\; \mathcal{N}\!\left(\log d - \log r;\; a + bM,\; \sigma\right) dr \]</p>
-        <p>donde \(\log AD = a + bM\) con dispersión \(\sigma\) es la regresión de Wells y Coppersmith (1994, tabla 2B) para el tipo de falla; para inversas se usa la de Moss et al. (2022) para rupturas completas, \(\log AD = -2.87 + 0.416M\) con la \(\sigma = 0.2\) que recomiendan, porque la de inversas de Wells y Coppersmith no es significativa, a la que se suma en cuadratura el error de medición de \(d\). \(P_{sup}(M) = e^{f}/(1+e^{f})\), \(f = -12.51 + 2.053M\), es la probabilidad de que el sismo rompa la superficie (Wells y Coppersmith, 1993, citado por Youngs et al., 2003). Para \(p(r)\) hay tres opciones: (1) gamma con forma \(e^{-0.193 + 1.628\,x/L}\) y escala \(e^{0.009 - 0.476\,x/L}\), de 11 sismos normales (Youngs et al., 2003); (2) gamma con forma 2.542 y escala 0.393 para todas las posiciones, de 25 sismos inversos y oblicuo-inversos (Moss et al., 2022); (3) el perfil medio \(\sqrt{\sin(\pi x/L)}\) normalizado a promedio 1 (el modelo de deslizamiento usado en UCERF3; Field et al., 2014), que no incluye la rugosidad del perfil. Si la posición \(x/L\) no se conoce, se promedia sobre \(x/L\) uniforme. La previa \(P(M)\) es uniforme o de Gutenberg-Richter (\(\propto 10^{-bM}\)) en el rango indicado.</p>
+        <p class="ecuacion">\[ P(M \mid d) \propto P(M)\; P_{\mathrm{sup}}(M) \int_0^\infty p(r)\; \mathcal{N}\!\left(\log d - \log r;\; a + bM,\; \sigma\right) dr \]</p>
+        <p>donde \(\log AD = a + bM\) con dispersión \(\sigma\) es la regresión de Wells y Coppersmith (1994, tabla 2B) para el tipo de falla; para inversas se usa la de Moss et al. (2022) para rupturas completas, \(\log AD = -2.87 + 0.416M\) con la \(\sigma = 0.2\) que recomiendan, porque la de inversas de Wells y Coppersmith no es significativa, a la que se suma en cuadratura el error de medición de \(d\). \(P_{\mathrm{sup}}(M) = e^{f}/(1+e^{f})\), \(f = -12.51 + 2.053M\), es la probabilidad de que el sismo rompa la superficie (Wells y Coppersmith, 1993, citado por Youngs et al., 2003). Para \(p(r)\) hay tres opciones: (1) gamma con forma \(e^{-0.193 + 1.628\,x/L}\) y escala \(e^{0.009 - 0.476\,x/L}\), de 11 sismos normales (Youngs et al., 2003); (2) gamma con forma 2.542 y escala 0.393 para todas las posiciones, de 25 sismos inversos y oblicuo-inversos (Moss et al., 2022); (3) el perfil medio \(\sqrt{\sin(\pi x/L)}\) normalizado a promedio 1 (el modelo de deslizamiento usado en UCERF3; Field et al., 2014), que no incluye la rugosidad del perfil. Si la posición \(x/L\) no se conoce, se promedia sobre \(x/L\) uniforme. La previa \(P(M)\) es uniforme o de Gutenberg-Richter (\(\propto 10^{-bM}\)) en el rango indicado.</p>
         <p>La integral se resuelve por cuadratura en \(\ln r\) y la posterior se evalúa cada 0.01 unidades de M. Los percentiles se comprobaron contra una simulación independiente de 6 millones de sismos (M de la previa, ruptura en superficie, AD de la regresión, \(r\) del modelo, y se conservan los que dan \(d\) dentro de ±0.02 en logaritmo): coinciden en ±0.01. Un solo punto restringe poco la magnitud: el resultado depende de la previa y de la M máxima, y Biasi y Weldon (2006) recomiendan combinar varios sitios. Las trincheras se suelen abrir donde el escarpe es más claro, lo que tiende a muestrear desplazamientos mayores que el promedio; el método no corrige ese sesgo.</p>
 
         <h3>2. Incertidumbre de la magnitud</h3>
@@ -533,7 +533,7 @@
         <p class="ecuacion">\[ M_0 = \mu\, L\, W\, \bar D, \qquad M_w = \tfrac{2}{3}\left(\log_{10} M_0 - 9.1\right) \]</p>
         <p>con \(M_0\) en N·m (forma estándar de IASPEI de la escala de Hanks y Kanamori, 1979; la constante original equivale a 9.05, una diferencia de 0.03 en \(M_w\)). La incertidumbre se propaga en logaritmos:</p>
         <p class="ecuacion">\[ \sigma_{\log M_0}^2 = \sum_{i} \left(\frac{\sigma_{x_i}}{x_i \ln 10}\right)^2,\quad x_i \in \{\mu, L, W, \bar D\}, \qquad \sigma_{M_w} = \tfrac{2}{3}\,\sigma_{\log M_0} \]</p>
-        <p>El ancho puede estimarse con el espesor sismogénico y el buzamiento: \(W = (z_{base} - z_{tope})/\sin\delta\).</p>
+        <p>El ancho puede estimarse con el espesor sismogénico y el buzamiento: \(W = (z_{\mathrm{base}} - z_{\mathrm{tope}})/\sin\delta\).</p>
 
         <h3>4. Tasa de deslizamiento</h3>
         <p class="ecuacion">\[ v = \frac{D}{t}, \qquad D = \frac{S_v}{\sin\delta}\ \ \text{(deslizamiento puro según buzamiento)} \]</p>
@@ -549,9 +549,9 @@
         <p class="ecuacion">\[ \hat\mu = \frac{t_n - t_1}{n - 1}, \quad s = \sqrt{\frac{\sum_i (\Delta t_i - \hat\mu)^2}{n - 2}}, \quad \mathrm{CoV} = \frac{s}{\hat\mu}, \quad \mathrm{EE}(\hat\mu) = \frac{s}{\sqrt{n-1}} \]</p>
         <p>El intervalo abierto desde el último evento no entra en el cálculo. Con pocos eventos, el CoV está mal restringido.</p>
         <p><b>Edades con incertidumbre.</b> Cada edad puede ser un valor fijo, una normal \(t \pm \sigma\), un rango calibrado 2σ (uniforme entre los límites, o normal con \(\sigma\) igual a un cuarto del rango) o una curva de probabilidad exportada de OxCal (Bronk Ramsey, 2009), que se muestrea invirtiendo su función de distribución acumulada. En cada simulación se muestrea una edad por evento y solo se conservan los juegos en que el orden coincide con el estratigráfico, \(t_1 &lt; t_2 &lt; \dots &lt; t_n\); con edades que se traslapan, esto impone el orden como restricción, de forma parecida a una secuencia en OxCal. Con cada juego se calculan \(\hat\mu\), el CoV y \(t_e = t_1 + (\text{año actual} - 1950)\). Si no hay traslape, \(\sigma_{\hat\mu} = \sqrt{\sigma_1^2 + \sigma_n^2}/(n-1)\). Las muestras de \(t_e\) pasan tal cual a la probabilidad condicional.</p>
-        <p><b>Balance de momento</b> (Brune, 1968; Wesnousky, 1986). La falla acumula momento a la tasa \(\dot M_0 = c\,\mu L W v\), donde \(c \in (0, 1]\) es el acoplamiento sísmico. Si todo ese momento se libera en sismos de magnitud \(M_{max}\):</p>
-        <p class="ecuacion">\[ T = \frac{M_0(M_{max})}{c\,\mu L W v}, \qquad M_0 = 10^{1.5 M_w + 9.1}, \qquad \bar D = \frac{M_0}{\mu L W} \]</p>
-        <p>\(\bar D\) es el desplazamiento promedio por evento que implica esa magnitud; sirve para contrastar con la trinchera. Las incertidumbres de \(M_{max}\), \(L\), \(W\), \(v\) y \(\mu\) se propagan por Monte Carlo. Como \(T \propto 10^{1.5 M_w}\), un error de 0.1 en Mw cambia \(T\) en un factor de 1.41. El resultado es el intervalo mínimo de Mmax: si parte del momento se libera en sismos menores (distribución de Gutenberg-Richter) o de forma asísmica, la recurrencia real de Mmax es más larga.</p>
+        <p><b>Balance de momento</b> (Brune, 1968; Wesnousky, 1986). La falla acumula momento a la tasa \(\dot M_0 = c\,\mu L W v\), donde \(c \in (0, 1]\) es el acoplamiento sísmico. Si todo ese momento se libera en sismos de magnitud \(M_{\mathrm{max}}\):</p>
+        <p class="ecuacion">\[ T = \frac{M_0(M_{\mathrm{max}})}{c\,\mu L W v}, \qquad M_0 = 10^{1.5 M_w + 9.1}, \qquad \bar D = \frac{M_0}{\mu L W} \]</p>
+        <p>\(\bar D\) es el desplazamiento promedio por evento que implica esa magnitud; sirve para contrastar con la trinchera. Las incertidumbres de \(M_{\mathrm{max}}\), \(L\), \(W\), \(v\) y \(\mu\) se propagan por Monte Carlo. Como \(T \propto 10^{1.5 M_w}\), un error de 0.1 en Mw cambia \(T\) en un factor de 1.41. El resultado es el intervalo mínimo de Mmax: si parte del momento se libera en sismos menores (distribución de Gutenberg-Richter) o de forma asísmica, la recurrencia real de Mmax es más larga.</p>
 
         <h3>6. Probabilidad condicional</h3>
         <p><b>Poisson.</b> Sin memoria: la probabilidad no depende del tiempo transcurrido.</p>

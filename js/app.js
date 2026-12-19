@@ -1065,6 +1065,11 @@
     et.textContent = et.textContent.slice(0, m.index);
     c.querySelectorAll("input").forEach(function (i) { ponerUnidad(i, m[1]); });
   });
+  // Nombre accesible para los campos de .campo-doble que no lo tienen.
+  document.querySelectorAll(".campo-doble").forEach(function (c) {
+    var et = c.querySelector("span:not(.con-unidad)"), i = c.querySelector("input");
+    if (et && i && !i.getAttribute("aria-label")) i.setAttribute("aria-label", et.textContent.trim());
+  });
   document.querySelectorAll(".dist").forEach(function (d) {
     var u = d.dataset.unidad, et = d.querySelector(".dist-cab span");
     if (!u || !UNIDAD_OK.test(u)) return;
