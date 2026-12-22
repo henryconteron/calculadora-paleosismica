@@ -13,7 +13,7 @@ Página web para estimar la magnitud de paleosismos y parámetros de actividad d
 | Momento | M0 = μ·L·W·D y Mw con propagación de incertidumbre; ancho de ruptura desde profundidades y buzamiento; conversión Mw → M0. |
 | Escarpe y trinchera | Separación vertical desde un perfil topográfico pegado como texto, con ajuste de las superficies y la cara, y desplazamiento neto corregido por la pendiente del terreno y el buzamiento (Monte Carlo). Magnitud desde un desplazamiento medido en trinchera, con probabilidad bayesiana (Biasi y Weldon, 2006). |
 | Tasa | Tasa de deslizamiento por Monte Carlo (distribuciones normal, uniforme o fija para desplazamiento, edad y buzamiento), con mediana, intervalos de 68 % y 95 % e histograma. Convierte separación vertical a desplazamiento neto. |
-| Recurrencia | Intervalo = desplazamiento por evento / tasa (Monte Carlo), intervalo de Mmax por balance de momento (Monte Carlo), o intervalo medio a partir de edades de eventos: valores fijos, edades con error, rangos calibrados 2σ o curvas de OxCal, con Monte Carlo que respeta el orden estratigráfico (μ, CoV y años desde el último evento). Probabilidad condicional de un evento en los próximos Δt años con el modelo BPT y comparación con Poisson, con gráficos, sensibilidad a la aperiodicidad α y Monte Carlo sobre la incertidumbre de μ, α y la edad del último evento. |
+| Recurrencia | Intervalo = desplazamiento por evento / tasa (Monte Carlo), intervalo de Mmax por balance de momento (Monte Carlo), o intervalo medio a partir de edades de eventos: valores fijos, edades con error, rangos calibrados 2σ o curvas de OxCal, con Monte Carlo que respeta el orden indicado o inferido (μ, CoV y años desde el último evento). Probabilidad condicional de un evento en los próximos Δt años con el modelo BPT y comparación con Poisson, con gráficos, sensibilidad a la aperiodicidad α y Monte Carlo sobre la incertidumbre de μ, α y la edad del último evento. |
 | Metodología | Ecuaciones, supuestos, tablas de coeficientes y referencias completas. |
 
 Los datos que escribes se guardan en tu navegador y se recuperan al volver. **Copiar enlace con los datos** genera una dirección que abre la calculadora con los mismos valores, e **Informe en PDF** imprime solo las pestañas con datos, con la fecha, ese enlace y las referencias (en el diálogo de impresión, «Guardar como PDF»).
@@ -29,10 +29,40 @@ Los datos que escribes se guardan en tu navegador y se recuperan al volver. **Co
 - **Probabilidad**: modelo BPT de Matthews et al. (2002), con α = 0,5 como valor genérico (Ellsworth et al., 1999), y modelo de Poisson. La incertidumbre de μ, α y del último evento se propaga por Monte Carlo y se reporta la probabilidad promedio con su intervalo.
 - **Trinchera**: P(M | d) con la relación AD–M de Wells y Coppersmith (1994) (para inversas, la de Moss et al., 2022), la distribución de D/AD a lo largo de la ruptura (Youngs et al., 2003; Moss et al., 2022; perfil √sen de UCERF3, Field et al., 2014) y la probabilidad de ruptura en superficie (Wells y Coppersmith, 1993), según Biasi y Weldon (2006).
 - **Escarpes**: separación vertical desde un perfil topográfico (rectas ajustadas a cada superficie y a la cara) y desplazamiento neto corregido por la pendiente del terreno, D = VS·cos θ / sen(δ + θ) (Caskey, 1995).
-- **Edades calibradas**: cada edad se muestrea de su distribución (normal, uniforme o curva de OxCal; Bronk Ramsey, 2009) y solo se conservan los juegos que respetan el orden de los eventos. Las muestras del último evento pasan a la probabilidad condicional.
+- **Edades calibradas**: cada edad se muestrea de su distribución (normal, uniforme o curva de OxCal; Bronk Ramsey, 2009) y solo se conservan los juegos que respetan el orden de los eventos. Cada simulación aceptada aporta un par de intervalo medio y tiempo desde el último evento a la probabilidad condicional.
 - **Balance de momento**: T = M0(Mmax) / (c·μ·L·W·v) (Brune, 1968; Wesnousky, 1986), con el desplazamiento por evento que implica.
 
-Las referencias completas, con DOI, están en la pestaña Metodología.
+Las referencias bibliográficas están en Metodología.
+
+| Relación | Fuente y sentido | Alcance del cotejo |
+|---|---|---|
+| WC94 | [Tablas 2A y 2B](https://doi.org/10.1785/BSSA0840040974) | Ajustes distintos en ambas direcciones. Para RW falta confirmar los límites de X. |
+| TMG17 | [Tablas 1 y 2](https://research-information.bris.ac.uk/files/148850349/BSSA_D_17_00017_R1_2.pdf#page=68) | log X en función de Mw. Se admite inversión de la recta. El área se deriva de longitud y ancho. |
+| HB02 | [Modelo bilineal](https://doi.org/10.1785/0120010148) | M en función de log A. Solo se dispone del error de intercepto. |
+| L10 | [Tablas 5 y 6](https://doi.org/10.1785/0120090189) | Cotejo primario pendiente de todas las filas y límites. |
+| Youngs 2003 | [Apéndice de distribuciones](https://www.resolutionmineeis.us/sites/default/files/references/youngs-et-al-2003.pdf#page=26) | Gamma para D/AD en normales. Los parámetros logísticos de WC93 se cotejaron en esta fuente secundaria para esa relación. |
+| Moss 2022 | [Capítulo 4, revisión 2024](https://static1.squarespace.com/static/54628adae4b0f587f5d3e03f/t/65a8514a8ea1dd1a28228bdd/1705529682389/GIRS-2022-05_REV%2B1.17.2024.pdf) | Tabla 4.4, AD vertical dado M, rupturas completas. Forma y escala gamma según los momentos de la ec. 4.4. |
+| UCERF3 | [Figura 13](https://pubs.usgs.gov/of/2013/1165/pdf/ofr2013-1165.pdf#page=51) | Perfil medio de raíz de seno. La aplicación al sitio puntual es una hipótesis. |
+
+## Cómo interpretar las estimaciones
+
+Para AD selecciona el origen del dato. WC94 usa el promedio superficial. TMG17 usa el promedio sobre el plano de falla. Si la medición es puntual, usa Escarpe y trinchera. Una sesión antigua sin origen de AD requiere elegirlo. El resumen y los gráficos principales excluyen extrapolaciones detectadas, relaciones no significativas y usos condicionados. La tabla, el texto y el CSV conservan los motivos.
+
+La σ combinada requiere la dispersión de la regresión y una σ de entrada declarada. Una casilla vacía indica que falta ese dato. Escribir 0 indica una medida tratada como fija. Si solo se conoce el error de entrada, se presenta por separado y no se dibuja una barra de dispersión total. El aviso de error relativo del 30 % es orientativo. En HB02 la aproximación lineal usa la rama del valor central y avisa si ±1σ cruza 537 km².
+
+En trinchera se calcula la masa posterior fuera del intervalo de calibración antes de restringir la estimación. Por defecto se vuelve a integrar en la intersección. Para explorar todo el rango solicitado activa la extrapolación. Con falla inversa se requiere desplazamiento vertical. El muestreo de M usa celdas de hasta 0,01 y un mínimo de diez celdas. Se admiten amplitudes de 0,01 a 20 por resolución y coste numérico. Estas cotas técnicas no delimitan magnitudes físicamente plausibles.
+
+Para uso desde JavaScript, `magnitudes` requiere `origenAD` con valor `superficie` o `plano` para incluir AD. Usa `principal`, `estado`, `incertidumbre` y `sigmaTotal` al presentar resultados. El atributo histórico `sigma` puede representar solo el error de entrada. `evaluarTrinchera` aplica la política de dominio y devuelve el diagnóstico y el resultado. La rutina de bajo nivel `magnitudDesdeTrinchera` integra todo el rango que recibe.
+
+## Cronología y probabilidad
+
+Escribe las edades en años AP, donde 0 corresponde a 1950 y −50 a 2000. Usa el signo menos del teclado y punto decimal. Se admite una edad por línea, por ejemplo `-50`, `1250 ± 50` o `1200-1350`. Para listas antiguas, separa con coma y espacio. Revisa el año de referencia antes de guardar. Una fecha fija, un límite uniforme o un punto de curva posterior al año elegido impide el cálculo. Las normales se condicionan a fechas no futuras y requieren una media admisible.
+
+Si conoces la secuencia, selecciona el orden de la lista del más reciente al más antiguo. Para insertar una curva, indica su posición empezando en 1. Dejarla vacía sitúa el evento al final. Si eliges el orden inferido, comprueba la secuencia por edades centrales en la tabla. Se exige que los intervalos sean positivos. El cálculo requiere completar 20 000 simulaciones en un máximo de 4 millones de intentos.
+
+Para perfiles y curvas pega dos columnas numéricas sin encabezados, unidades ni abscisas repetidas. Usa espacio, tabulador o punto y coma para admitir coma decimal. También puedes usar CSV con punto decimal. Las curvas requieren densidades no negativas y se interpolan linealmente.
+
+«Usar en la probabilidad» sustituye los datos anteriores de μ y del último evento. Las gráficas usan estimaciones centrales y el promedio de Monte Carlo usa los pares completos. Modificar la cronología invalida la transferencia. Modificar μ, te, su escala o sus incertidumbres activa el modo manual independiente. Los enlaces de la versión anterior que usaban muestras de edades requieren volver a transferirlas.
 
 ## Estructura
 
@@ -44,6 +74,7 @@ js/graficos.js      gráficos SVG sin dependencias
 js/app.js           lógica de la interfaz
 vendor/katex/       KaTeX 0.19.1 para las ecuaciones (licencia MIT)
 tests/pruebas.js    pruebas de los cálculos
+tests/*.cjs         cronología, dominio y flujos de navegador
 ```
 
 ## Pruebas
@@ -52,13 +83,19 @@ Con Node.js instalado:
 
 ```
 node tests/pruebas.js
+node tests/cronologia.cjs
+node tests/dominio.cjs
 ```
 
-Son 193 comprobaciones: cada ecuación contra su cálculo directo, sismos conocidos (Landers 1992, Hector Mine 1999, Tohoku 2011), la CDF de BPT contra integración numérica, la probabilidad Monte Carlo contra cuadratura de Simpson, el balance de momento contra el cálculo a mano, perfiles de escarpe sintéticos con desplazamiento conocido, la magnitud desde trinchera contra una simulación independiente, las edades con incertidumbre contra sus fórmulas analíticas (incluido el orden impuesto a edades traslapadas), y la media y desviación de las simulaciones Monte Carlo.
+La primera batería contiene 193 comprobaciones: cada ecuación contra su cálculo directo, sismos conocidos (Landers 1992, Hector Mine 1999, Tohoku 2011), la CDF de BPT contra integración numérica, la probabilidad Monte Carlo contra cuadratura de Simpson, el balance de momento contra el cálculo a mano, perfiles de escarpe sintéticos con desplazamiento conocido, la magnitud desde trinchera contra una simulación independiente, las edades con incertidumbre contra sus fórmulas analíticas (incluido el orden impuesto a edades traslapadas), y la media y desviación de las simulaciones Monte Carlo.
+
+La segunda batería verifica el orden, las fechas, la lectura de datos, las densidades y el cálculo conjunto. La prueba de interfaz `node tests/flujo.cjs` requiere Playwright Core y Chromium disponibles en el entorno de desarrollo. Para WebKit usa `node tests/flujo.cjs --webkit`. Se puede indicar la ruta del paquete en `PW_CORE` y el ejecutable de WebKit en `WEBKIT_BIN`. Ninguna de estas herramientas se carga en la aplicación.
+
+La tercera batería contrasta selección de relaciones, incertidumbre, malla, masa posterior y límites. La prueba `node tests/salidas.cjs` comprueba en modo sin conexión las salidas de magnitud y trinchera. Admite también `--webkit` y las mismas variables de desarrollo que la prueba de flujo.
 
 ## Validación con casos publicados
 
-La calculadora reproduce cálculos de artículos publicados: magnitudes y tasas de la falla Pallatanga en Ecuador (Baize et al., 2020), el momento sísmico de Landers 1992 (Wald y Heaton, 1994) y probabilidades BPT de Parkfield (González et al., 2005) y de la sección Mojave de San Andreas (Neely et al., 2023). Cada coeficiente se comparó con la tabla del artículo original (Wells y Coppersmith, 1994; Thingbaijam et al., 2017; Leonard, 2010; Hanks y Bakun, 2002; Youngs et al., 2003; Moss et al., 2022), y los de Thingbaijam et al. además con la implementación de OpenQuake. La tabla completa está en la pestaña Metodología.
+La calculadora reproduce cálculos de artículos publicados: magnitudes y tasas de la falla Pallatanga en Ecuador (Baize et al., 2020), el momento sísmico de Landers 1992 (Wald y Heaton, 1994) y probabilidades BPT de Parkfield (González et al., 2005) y de la sección Mojave de San Andreas (Neely et al., 2023). El ejemplo de Pallatanga supone que el desplazamiento por evento representa AD. Los 8,6 m exceden los 8 m observados en el ajuste de rumbo. La comparación ilustra una extrapolación. La tabla completa está en la pestaña Metodología.
 
 ## Uso local
 

@@ -176,66 +176,85 @@
     var t = [];
     if (P.WC94_M.SRL[tipo]) t.push("Wells y Coppersmith (1994)");
     if (P.TMG17[tipo]) t.push("Thingbaijam et al. (2017)");
-    if (scr || tipo === "SS" || tipo === "R" || tipo === "N") t.push("Leonard (2010)");
+    if (tipo !== "SZ" && (scr || tipo === "SS" || tipo === "R" || tipo === "N")) t.push("Leonard (2010)");
     if (tipo === "SS" && !scr) t.push("Hanks y Bakun (2002)");
     return t;
   }
 
+  function origenDato(r) {
+    if (r.param === "AD") return r.ref === "TMG17" ? "Promedio en el plano de falla" : "Promedio superficial";
+    if (r.ref === "TMG17") return "Modelo de falla finita";
+    return P.NOMBRES[r.param];
+  }
+  function sigmaTexto(x) {
+    if (x == null || !isFinite(x)) return "—";
+    return x === 0 ? "0" : String(Number(x.toPrecision(3)));
+  }
   function calcMagnitud() {
     var tipo = $("m-tipo").value, scr = $("m-scr").checked;
     var usar = {};
     ["WC94", "L10", "HB02", "TMG17"].forEach(function (r) { usar[r] = $("m-usar-" + r).checked; });
     $("m-aplica").textContent = "Para este tipo de falla aplican: " + relacionesAplicables(tipo, scr).join(", ") + "." +
       (tipo === "SZ" ? " Para interfase de subducción solo hay relaciones de Thingbaijam et al. (2017) y usan RLD, RW, RA y AD." : "");
-    var ent = {};
+    var ent = {}, errores = [], origen = $("m-origen").value;
     P.PARAMS.forEach(function (p) {
-      var v = num("m-" + p), s = num("m-" + p + "-s");
-      marcarInvalido("m-" + p, isFinite(v) && v <= 0);
-      marcarInvalido("m-" + p + "-s", isFinite(s) && (s < 0 || (isFinite(v) && s >= v)));
-      ent[p] = { v: v, s: s };
+      var id = "m-" + p, v = num(id), s = num(id + "-s");
+      var invalido = v <= 0 || $(id).validity.badInput;
+      var malError = s < 0 || $(id + "-s").validity.badInput;
+      marcarInvalido(id, invalido);
+      marcarInvalido(id + "-s", malError);
+      if (invalido || malError) {
+        errores.push(p + " excluido. Usa una medida positiva y una σ no negativa.");
+      } else if (v > 0) ent[p] = { v: v, s: s };
     });
-    var res = P.magnitudes(ent, tipo, { scr: scr, usar: usar });
+    $("m-origen-campo").hidden = !ent.AD;
+    var res = P.magnitudes(ent, tipo, { scr: scr, usar: usar, origenAD: origen });
+    Object.keys(ent).forEach(function (p) {
+      if (res.some(function (r) { return r.param === p; })) return;
+      if (p === "AD" && !origen) errores.push("Elige el origen de AD antes de estimar la magnitud.");
+      else if (p === "AD" && origen === "puntual") errores.push("Una medida local requiere la sección Escarpe y trinchera. No se usa como AD.");
+      else errores.push(p + " sin relación compatible con el mecanismo, el dato y las fuentes seleccionadas.");
+    });
+    $("m-alerta").textContent = errores.join(" ");
+    $("m-alerta").hidden = !errores.length;
     ultimoMag = res;
     $("m-salida").hidden = !res.length;
-    if (!res.length) return;
-
-    var ms = res.map(function (r) { return r.M; });
+    var principales = res.filter(function (r) { return r.principal; });
+    $("m-principales").hidden = !principales.length;
+    var ms = principales.map(function (r) { return r.M; });
     var lo = Math.min.apply(null, ms), hi = Math.max.apply(null, ms);
-    var conAviso = res.filter(function (r) { return r.avisos.some(function (a) { return /fuera|no es significativa/.test(a); }); }).length;
+    var rango = ms.length ? f(lo, 2) + (ms.length > 1 ? " – " + f(hi, 2) : "") : "Sin estimaciones principales";
     $("m-resumen").innerHTML = "<div class='cifras'>" +
-      "<div class='cifra'><span>Rango de estimaciones</span><b>" + (res.length > 1 ? f(lo, 2) + " – " + f(hi, 2) : f(lo, 2)) + "</b></div>" +
-      "<div class='cifra'><span>Estimaciones</span><b>" + res.length + "</b></div>" +
-      (conAviso ? "<div class='cifra aviso'><span>Con advertencias</span><b>" + conAviso + "</b></div>" : "") +
-      "</div><p class='nota'>Las estimaciones no se promedian porque no son independientes; el rango refleja la diferencia entre relaciones.</p>";
-
-    G.bosque($("m-bosque"), res.map(function (r) {
-      return { etiqueta: REF_CORTA[r.ref] + " · " + r.param + (r.ref === "L10" ? " (" + r.tipo + ")" : ""), M: r.M, sigma: r.sigma, clase: "s-" + r.ref, sinSigma: r.sigmaReg === null };
+      "<div class='cifra'><span>Magnitud principal</span><b>" + rango + "</b></div>" +
+      "<div class='cifra'><span>Incluidas</span><b>" + ms.length + "</b></div></div>" +
+      (res.length > ms.length ? "<p class='aviso'>" + (res.length - ms.length) + " solo para consulta. Revisa el motivo en la tabla.</p>" : "") +
+      "<p class='nota'>El rango muestra diferencias entre relaciones. No se promedian estimaciones correlacionadas.</p>";
+    G.bosque($("m-bosque"), principales.map(function (r) {
+      return { etiqueta: REF_CORTA[r.ref] + " · " + r.param + " (" + r.tipo + ")", M: r.M, sigma: r.sigmaVisible, clase: "s-" + r.ref, sinSigma: r.sigmaReg === null };
     }));
-
-    // Selector del gráfico de regresión
     var sel = $("m-reg-param"), previo = sel.value;
-    var params = P.PARAMS.filter(function (p) { return res.some(function (r) { return r.param === p; }); });
-    sel.innerHTML = params.map(function (p) { return "<option value='" + p + "'>" + esc(P.NOMBRES[p]) + " (" + p + ")</option>"; }).join("");
-    if (params.indexOf(previo) >= 0) sel.value = previo;
+    var params = P.PARAMS.filter(function (p) { return principales.some(function (r) { return r.param === p; }); });
+    sel.innerHTML = params.map(function (p) { return "<option value='" + p + "'>" + esc(P.NOMBRES[p]) + " (" + P.UNIDADES[p] + ")</option>"; }).join("");
+    if (params.includes(previo)) sel.value = previo;
     graficarRegresion();
 
     var filas = res.map(function (r) {
       var av = r.avisos.map(function (a) { return "<span class='aviso'>" + esc(a) + "</span>"; }).join("");
       return [
-        esc(r.param),
+        esc(r.param) + "<br>" + esc(origenDato(r)) + "<br>" + esc(r.estado),
         esc(P.REFS[r.ref].corta) + "<br><span class='ec'>" + esc(r.ecuacion) + " · " + esc(r.tipo) + "</span>" + av,
         "<b class='grande'>" + f(r.M, 2) + "</b>",
-        r.sigmaReg === null ? "—" : f(r.sigmaReg, 2),
-        r.sigmaEnt ? f(r.sigmaEnt, 2) : "—",
-        r.sigma === null ? "—" : f(r.sigma, 2),
-        r.sigma === null ? "—" : f(r.M - 2 * r.sigma, 2) + " – " + f(r.M + 2 * r.sigma, 2)
+        sigmaTexto(r.sigmaReg),
+        isFinite(num("m-" + r.param + "-s")) ? sigmaTexto(r.sigmaEnt) : "—",
+        r.incertidumbre + (r.sigmaTotal === null ? "" : " " + sigmaTexto(r.sigmaTotal)),
+        r.sigmaVisible === null ? "—" : f(r.M - 2 * r.sigmaVisible, 2) + " – " + f(r.M + 2 * r.sigmaVisible, 2)
       ];
     });
-    $("m-tabla").innerHTML = tabla(["Parámetro", "Relación", "M", "σ reg.", "σ entrada", "σ total", "±2σ"], filas);
+    $("m-tabla").innerHTML = tabla(["Dato y uso", "Relación", "M", "σ reg.", "σ entrada", "Incertidumbre", "±2σ"], filas);
   }
   function graficarRegresion() {
     var p = $("m-reg-param").value, tipo = $("m-tipo").value;
-    var rs = ultimoMag.filter(function (r) { return r.param === p; });
+    var rs = ultimoMag.filter(function (r) { return r.principal && r.param === p; });
     if (!rs.length) { $("m-reg").innerHTML = ""; return; }
     var x = num("m-" + p), sx = num("m-" + p + "-s");
     var xmin = x / 4, xmax = x * 4;
@@ -249,27 +268,31 @@
     });
     G.regresion($("m-reg"), curvas, {
       x: x, sx: isFinite(sx) ? sx : 0,
-      estimaciones: rs.map(function (r) { return { M: r.M, sigma: r.sigma, clase: "s-" + r.ref }; })
+      estimaciones: rs.map(function (r) { return { M: r.M, sigma: r.sigmaVisible, clase: "s-" + r.ref }; })
     }, P.NOMBRES[p] + " (" + P.UNIDADES[p] + ")");
   }
   function textoMagnitud() {
     var tipo = $("m-tipo").value;
     var l = ["Magnitud a partir de la ruptura · tipo de falla: " + P.TIPOS[tipo] + ($("m-scr").checked ? " (SCR)" : "")];
-    P.PARAMS.forEach(function (p) {
-      var v = num("m-" + p), s = num("m-" + p + "-s");
-      if (isFinite(v) && v > 0) l.push(p + " = " + v + (isFinite(s) && s > 0 ? " ± " + s : "") + " " + P.UNIDADES[p]);
-    });
+    if ($("m-alerta").textContent) l.push($("m-alerta").textContent);
     ultimoMag.forEach(function (r) {
-      l.push(P.REFS[r.ref].corta + ", " + r.param + ": M = " + f(r.M, 2) + (r.sigma !== null ? " ± " + f(r.sigma, 2) : "") + " (" + r.ecuacion + ")");
+      var id = "m-" + r.param, sx = num(id + "-s");
+      l.push([r.estado, P.REFS[r.ref].corta, r.tipo, origenDato(r),
+        r.param + " = " + num(id) + (isFinite(sx) ? " ± " + sx : "") + " " + P.UNIDADES[r.param],
+        r.ecuacion, "M = " + f(r.M, 2), r.incertidumbre,
+        "σ reg. " + sigmaTexto(r.sigmaReg), "σ entrada " + sigmaTexto(isFinite(sx) ? r.sigmaEnt : null),
+        "σ total " + sigmaTexto(r.sigmaTotal)].concat(r.avisos).join(" · "));
     });
     return l.join("\n");
   }
   $("m-copiar").addEventListener("click", function () { copiar(textoMagnitud(), this); });
   $("m-csv").addEventListener("click", function () {
-    var filas = [["parametro", "valor", "sigma_valor", "relacion", "tipo", "ecuacion", "M", "sigma_reg", "sigma_entrada", "sigma_total", "avisos"]];
+    var filas = [["parametro", "valor", "sigma_valor", "unidad", "relacion", "tipo", "ecuacion", "M", "sigma_reg", "sigma_entrada", "sigma_total", "incertidumbre", "origen", "uso", "avisos", "mecanismo", "datos_excluidos"]];
     ultimoMag.forEach(function (r) {
-      filas.push([r.param, num("m-" + r.param), num("m-" + r.param + "-s") || "", P.REFS[r.ref].corta, r.tipo, r.ecuacion, r.M.toFixed(3),
-        r.sigmaReg === null ? "" : r.sigmaReg.toFixed(3), r.sigmaEnt.toFixed(3), r.sigma === null ? "" : r.sigma.toFixed(3), r.avisos.join(" | ")]);
+      var id = "m-" + r.param, sx = num(id + "-s");
+      filas.push([r.param, num(id), isFinite(sx) ? sx : "", P.UNIDADES[r.param], P.REFS[r.ref].corta, r.tipo,
+        r.ecuacion, r.M, r.sigmaReg ?? "", isFinite(sx) ? r.sigmaEnt : "", r.sigmaTotal ?? "",
+        r.incertidumbre, origenDato(r), r.estado, r.avisos.join(" | "), P.TIPOS[$("m-tipo").value], $("m-alerta").textContent]);
     });
     descargar("magnitud.csv", filas.map(function (x) { return x.map(csvCelda).join(","); }).join("\n"));
   });
@@ -280,7 +303,7 @@
     P.PARAMS.forEach(function (p) { $("m-" + p).value = v[p][0] || ""; $("m-" + p + "-s").value = v[p][1] || ""; });
     calcMagnitud();
   });
-  escuchar(["m-tipo", "m-scr", "m-usar-WC94", "m-usar-L10", "m-usar-HB02", "m-usar-TMG17"], calcMagnitud);
+  escuchar(["m-tipo", "m-origen", "m-scr", "m-usar-WC94", "m-usar-L10", "m-usar-HB02", "m-usar-TMG17"], calcMagnitud);
   P.PARAMS.forEach(function (p) { escuchar(["m-" + p, "m-" + p + "-s"], calcMagnitud); });
   escuchar(["m-reg-param"], graficarRegresion);
 
@@ -295,7 +318,7 @@
     $("i-tabla").innerHTML = tabla(["Parámetro", "Fuente", "Esperado", "±1σ", "Ecuación"], res.map(function (r) {
       var notas = (r.noSig ? "<span class='aviso'>No significativa al 95 % según la fuente.</span>" : "") +
         (r.fuera ? "<span class='aviso'>M fuera del rango de datos de la regresión.</span>" : "");
-      return [esc(P.NOMBRES[r.param]) + " (" + r.param + ")", esc(P.REFS[r.ref].corta) + notas,
+      return [esc(origenDato(r)) + " (" + r.param + ")", esc(P.REFS[r.ref].corta) + notas,
         "<b>" + sig(r.valor) + "</b> " + P.UNIDADES[r.param], sig(r.menos1s) + " – " + sig(r.mas1s),
         "<span class='ec'>" + esc(r.ecuacion) + " · σ = " + r.sigmaLog + "</span>"];
     }));
@@ -303,7 +326,7 @@
   $("i-copiar").addEventListener("click", function () {
     var M = num("i-M"), tipo = $("i-tipo").value;
     copiar(["Parámetros esperados para Mw " + M + " · " + P.TIPOS[tipo]].concat(P.parametrosDesdeM(M, tipo).map(function (r) {
-      return r.param + " (" + P.REFS[r.ref].corta + "): " + sig(r.valor) + " " + P.UNIDADES[r.param] + " [±1σ: " + sig(r.menos1s) + "–" + sig(r.mas1s) + "]";
+      return origenDato(r) + " · " + r.param + " (" + P.REFS[r.ref].corta + "): " + sig(r.valor) + " " + P.UNIDADES[r.param] + " [±1σ: " + sig(r.menos1s) + "–" + sig(r.mas1s) + "]" + (r.noSig ? " · No significativa" : "") + (r.fuera ? " · Extrapolación" : "");
     })).join("\n"), this);
   });
   escuchar(["i-M", "i-tipo"], calcInversa);
@@ -315,6 +338,7 @@
   function calcMomento() {
     var e = { L: num("o-L"), sL: num("o-L-s"), W: num("o-W"), sW: num("o-W-s"), D: num("o-D"), sD: num("o-D-s"), mu: num("o-mu") * 1e9, smu: num("o-mu-s") * 1e9 };
     ["o-L", "o-W", "o-D", "o-mu"].forEach(function (id) { var v = num(id); marcarInvalido(id, isFinite(v) && v <= 0); });
+    ["o-L-s","o-W-s","o-D-s","o-mu-s"].forEach(function (id) { marcarInvalido(id, num(id) < 0); });
     var r = P.momentoConIncertidumbre(e);
     ultimoMom = r;
     $("o-salida").hidden = !r;
@@ -403,15 +427,26 @@
   // ---------------------------------------------------------------------------
   var ultimoEscarpe = null;
   function calcEscarpe() {
-    var perfil = P.leerPerfil($("s-perfil").value);
+    var errores = [], perfil = P.leerPerfil($("s-perfil").value, errores);
     var r0 = [num("s-i0"), num("s-i1")], r1 = [num("s-d0"), num("s-d1")], rc = [num("s-c0"), num("s-c1")];
     var buz = num("s-buz"), sbuz = num("s-buz-s");
     marcarInvalido("s-buz", isFinite(buz) && (buz <= 0 || buz > 90));
     $("s-usar").hidden = true; ultimoEscarpe = null;
+    if (errores.length) {
+      $("s-res").innerHTML = "<p class='error'>" + esc(errores.join(" ")) + " Revisa el perfil completo.</p>";
+      $("s-graf").innerHTML = "";
+      return;
+    }
     var listo = perfil.length >= 4 && r0.every(isFinite) && r1.every(isFinite);
     if (!listo) {
       $("s-res").innerHTML = $("s-perfil").value.trim() && perfil.length < 4 ? "<p class='error'>El perfil necesita al menos 4 puntos con dos números por línea.</p>" : "";
       $("s-graf").innerHTML = ""; return;
+    }
+    marcarInvalido("s-buz-s", sbuz < 0);
+    if (sbuz < 0) {
+      $("s-res").innerHTML = "<p class='error'>La σ del buzamiento debe ser no negativa.</p>";
+      $("s-graf").innerHTML = "";
+      return;
     }
     var dBuz = buz > 0 && buz <= 90 ? (sbuz > 0 ? { tipo: "normal", media: buz, sigma: sbuz } : { tipo: "fijo", valor: buz }) : null;
     var r = P.analizarEscarpe(perfil, { izq: r0, der: r1, cara: rc.every(isFinite) ? rc : null }, { colgante: $("s-colgante").value, buzamiento: dBuz, n: 50000, semilla: 2026 });
@@ -487,24 +522,48 @@
   function calcTrinchera() {
     var d = num("k-d"), sd = num("k-d-s"), tipo = $("k-tipo").value, xl = num("k-xl");
     var mmin = num("k-mmin"), mmax = num("k-mmax");
-    marcarInvalido("k-d", isFinite(d) && d <= 0);
-    marcarInvalido("k-xl", isFinite(xl) && (xl < 0 || xl > 0.5));
-    marcarInvalido("k-mmax", isFinite(mmin) && isFinite(mmax) && mmax <= mmin);
-    if (!(d > 0) || !(mmax > mmin)) { $("k-res").innerHTML = ""; $("k-graf").innerHTML = ""; $("k-comp").innerHTML = ""; return; }
+    var extrapolar = $("k-extrapolar").checked;
+    $("k-etiqueta").textContent = tipo === "R" ? "Desplazamiento vertical d" : "Desplazamiento superficial d";
+    $("k-dominio").textContent = tipo === "R" ? "Moss usa la componente vertical de rupturas completas. Revisa la medida si cambiaste el mecanismo." :
+      "El cálculo se limita al rango de M de la regresión AD–M salvo que permitas extrapolar.";
+    var malRango = !isFinite(mmin) || !isFinite(mmax) || mmax - mmin < 0.01 - 1e-12 || mmax - mmin > 20;
+    var malX = $("k-xl").validity.badInput || xl < 0 || xl > 0.5;
+    var malS = $("k-d-s").validity.badInput || sd < 0;
+    marcarInvalido("k-d", d <= 0);
+    marcarInvalido("k-d-s", malS);
+    marcarInvalido("k-xl", malX);
+    marcarInvalido("k-mmax", malRango);
+    marcarInvalido("k-b", !(num("k-b") > 0));
+    $("k-graf").innerHTML = ""; $("k-comp").innerHTML = "";
+    function fallo(msg) { $("k-res").innerHTML = msg ? "<p class='error'>" + esc(msg) + "</p>" : ""; }
+    if (!(d > 0)) return fallo(isFinite(d) ? "Escribe un desplazamiento positivo." : "");
+    if (malRango) return fallo("La amplitud del intervalo debe estar entre 0,01 y 20 unidades de M.");
+    if (malX || malS || !(num("k-b") > 0)) return fallo("Revisa x/L (0–0,5), σ (no negativa) y b (positivo).");
     var sel = $("k-modelo").value;
-    var base = { tipo: tipo, modelo: sel === "auto" ? null : sel, xL: xl >= 0 && xl <= 0.5 ? xl : null, sigmaD: sd > 0 ? sd : 0,
-      Mmin: mmin, Mmax: mmax, bGR: num("k-b") > 0 ? num("k-b") : 1, ruptura: $("k-rup").value === "si" };
+    var base = { tipo: tipo, modelo: sel === "auto" ? null : sel, xL: isFinite(xl) ? xl : null, sigmaD: sd > 0 ? sd : 0,
+      Mmin: mmin, Mmax: mmax, bGR: num("k-b"), ruptura: $("k-rup").value === "si", extrapolar: extrapolar };
     var opc = Object.assign({}, base, { apriori: $("k-apriori").value });
-    var r = P.magnitudDesdeTrinchera(d, opc);
-    if (!r) { $("k-res").innerHTML = "<p class='error'>No se pudo calcular con estos valores.</p>"; return; }
-    var html = "<div class='cifras'>" +
+    var control = P.evaluarTrinchera(d, opc);
+    if (!control) return fallo("No se pudo calcular con estos valores.");
+    var r = control.resultado;
+    var diagnostico = "Rango de M de AD–M " + control.rango.join("–") + ". Masa posterior fuera de ese rango al evaluar " +
+      mmin + "–" + mmax + " con la previa elegida, " + pct(control.masaFuera) + ".";
+    if (!r) return fallo(diagnostico + " El intervalo admisible es vacío o mide menos de 0,01. Ajusta los límites o permite extrapolar.");
+    var html = "<p class='" + (control.fuera ? "aviso" : "nota") + "'>" +
+      (control.fuera && extrapolar ? "<b>Extrapolación solicitada.</b> " : "") + diagnostico +
+      " Cálculo sobre " + control.soporte.join("–") + " con " + control.componente + ".</p>";
+    if (sd >= 0.3 * d) html += "<p class='aviso'>La aproximación lineal del error de d puede ser imprecisa.</p>";
+    if ((r.modelo === "moss" && tipo !== "R") || (r.modelo === "youngs" && tipo !== "N")) {
+      html += "<p class='aviso'>El modelo de D/AD elegido procede de otro mecanismo. Interpreta la comparación como exploratoria.</p>";
+    }
+    html += "<div class='cifras'>" +
       "<div class='cifra destacada'><span>Mw (mediana)</span><b>" + f(r.mediana, 2) + "</b></div>" +
       "<div class='cifra'><span>Más probable</span><b>" + f(r.moda, 2) + "</b></div>" +
       "<div class='cifra'><span>Intervalo 68 %</span><b>" + f(r.p16, 2) + " – " + f(r.p84, 2) + "</b></div>" +
       "<div class='cifra'><span>Intervalo 95 %</span><b>" + f(r.p025, 2) + " – " + f(r.p975, 2) + "</b></div>" +
       "</div><p class='nota'>D/AD: " + NOMBRE_MODELO[r.modelo] + (r.modelo === "moss" ? ", todas las posiciones" : base.xL !== null ? ", en x/L = " + base.xL : ", posición desconocida") +
       ". AD–M: " + (r.fuenteAD === "M22" ? "Moss et al. (2022), inversas, rupturas completas" : "Wells y Coppersmith (1994), " + P.TIPOS[r.tipoAD]) +
-      " (log AD = " + r.coef.a + " + " + r.coef.b + "·M; σ total = " + f(r.sigma, 2) + ")." +
+      " (log AD = " + r.coef.a + " + " + r.coef.b + "·M; σ en log AD = " + sigmaTexto(r.sigma) + ")." +
       (r.fuenteAD === "M22" ? " La regresión AD–M de inversas de Wells y Coppersmith (1994) no es significativa al 95 %." : "") + "</p>";
     if (r.enBorde) html += "<p class='aviso'>La distribución llega a los límites del rango de M, así que el resultado depende de ellos. Fija la M máxima con la longitud de la falla (pestaña Magnitud) y compara con la previa de Gutenberg-Richter.</p>";
     if (base.xL !== null && r.modelo === "moss") html += "<p class='nota'>La gamma de Moss et al. (2022) usada aquí agrupa todas las posiciones; x/L no cambia el resultado.</p>";
@@ -513,23 +572,31 @@
     var sombra = puntos.filter(function (p) { return p[0] >= r.p16 && p[0] <= r.p84; });
     G.curvas($("k-graf"), [{ etiqueta: "P(M | d)", puntos: puntos, clase: "s-TMG17" }], {
       titulo: "Distribución de la magnitud dado d = " + d + " m", etqX: "Mw", etqY: "Densidad",
-      dominioX: [mmin, mmax], sombra: { puntos: sombra }, guias: [{ x: r.mediana, texto: "mediana" }]
+      dominioX: control.soporte, sombra: { puntos: sombra }, guias: [{ x: r.mediana, texto: "mediana" }]
     });
     // Comparación: previas y lectura directa de la regresión
-    var otra = P.magnitudDesdeTrinchera(d, Object.assign({}, base, { apriori: opc.apriori === "gr" ? "uniforme" : "gr" }));
+    var otra = P.magnitudDesdeTrinchera(d, Object.assign({}, base, { Mmin: control.soporte[0], Mmax: control.soporte[1], apriori: opc.apriori === "gr" ? "uniforme" : "gr" }));
     var filas = [
       [(opc.apriori === "gr" ? "Gutenberg-Richter" : "Uniforme") + " (elegida)", f(r.mediana, 2), f(r.p025, 2) + " – " + f(r.p975, 2)],
       [(opc.apriori === "gr" ? "Uniforme" : "Gutenberg-Richter (b = " + base.bGR + ")"), otra ? f(otra.mediana, 2) : "—", otra ? f(otra.p025, 2) + " – " + f(otra.p975, 2) : "—"]
     ];
-    var tWC = tipo === "R" ? "ALL" : tipo;
-    var ad = P.magnitudWC94("AD", tWC, d), md = P.magnitudWC94("MD", tWC, d);
-    var etq = " (WC94, " + P.TIPOS[tWC].toLowerCase() + ")";
-    if (ad) filas.push(["Tomando d como AD" + etq, f(ad.M, 2), f(ad.M - 2 * ad.sigma, 2) + " – " + f(ad.M + 2 * ad.sigma, 2)]);
-    if (md) filas.push(["Tomando d como MD" + etq, f(md.M, 2), f(md.M - 2 * md.sigma, 2) + " – " + f(md.M + 2 * md.sigma, 2)]);
-    $("k-comp").innerHTML = "<caption>Comparación. Las dos últimas filas suponen que la trinchera midió justo el promedio o el máximo; la estimación bayesiana no lo supone.</caption>" +
-      tabla(["Estimación", "Mw (mediana)", "Intervalo 95 %"], filas);
+    if (tipo !== "R") {
+      ["AD", "MD"].forEach(function (p) {
+        var directa = P.magnitudWC94(p, tipo, d, sd);
+        var nota = "Tomando d como " + p + " (WC94, " + P.TIPOS[tipo].toLowerCase() + "). " + directa.avisos.join(" ");
+        filas.push([esc(nota), f(directa.M, 2), f(directa.M - 2 * directa.sigma, 2) + " – " + f(directa.M + 2 * directa.sigma, 2)]);
+      });
+    }
+    $("k-comp").innerHTML = "<caption>Previas sobre " + control.soporte.join("–") + ". " +
+      (tipo === "R" ? "Se omiten las comparaciones de WC94 porque d es vertical." :
+        "Las dos últimas filas son hipótesis de promedio o máximo, con límites ±2σ.") + "</caption>" +
+      tabla(["Estimación", "Mw", "Intervalo 95 % o ±2σ"], filas);
   }
-  escuchar(["k-d", "k-d-s", "k-tipo", "k-modelo", "k-xl", "k-apriori", "k-b", "k-mmin", "k-mmax", "k-rup"], demorar(calcTrinchera, 200));
+  var actualizarTrinchera = demorar(calcTrinchera, 200);
+  escuchar(["k-d", "k-d-s", "k-tipo", "k-modelo", "k-xl", "k-apriori", "k-b", "k-mmin", "k-mmax", "k-rup", "k-extrapolar"], function () {
+    $("k-res").innerHTML = ""; $("k-graf").innerHTML = ""; $("k-comp").innerHTML = "";
+    actualizarTrinchera();
+  });
 
   // ---------------------------------------------------------------------------
   // Recurrencia
@@ -549,7 +616,7 @@
   escuchar(["r-D-tipo", "r-D-1", "r-D-2", "r-T-tipo", "r-T-1", "r-T-2"], demorar(calcRecurrencia, 200));
   $("r-usar").addEventListener("click", function () {
     if (!ultimaRec) return;
-    $("p-mu").value = Math.round(ultimaRec.mediana);
+    usarMediana(ultimaRec.mediana);
     calcProbabilidad();
     $("p-mu").scrollIntoView({ behavior: "smooth", block: "center" });
   });
@@ -559,7 +626,7 @@
     var v = num(id), sd = num(id + "-s");
     marcarInvalido(id, isFinite(v) && v <= 0);
     marcarInvalido(id + "-s", isFinite(sd) && sd < 0);
-    if (!(v > 0)) return null;
+    if (!(v > 0) || sd < 0) return null;
     return sd > 0 ? { tipo: "normal", media: v, sigma: sd } : { tipo: "fijo", valor: v };
   }
 
@@ -596,7 +663,7 @@
   escuchar(["b-M", "b-M-s", "b-L", "b-L-s", "b-W", "b-W-s", "b-v", "b-v-s", "b-mu", "b-mu-s", "b-c"], demorar(calcBalance, 200));
   $("b-usar").addEventListener("click", function () {
     if (!ultimoBalance) return;
-    $("p-mu").value = Math.round(ultimoBalance.mediana);
+    usarMediana(ultimoBalance.mediana);
     calcProbabilidad();
     $("p-mu").scrollIntoView({ behavior: "smooth", block: "center" });
   });
@@ -607,14 +674,21 @@
   function leerEdades(txt, modo) {
     var ev = [], malas = [];
     txt.split(/[\n;]+/).forEach(function (linea) {
+      // Una coma sin espacio puede ser decimal o separar dos eventos.
+      if (/\d,\d/.test(linea)) {
+        malas.push(linea.trim() + " (usa punto decimal o separa eventos con coma y espacio)");
+        return;
+      }
       linea.split(",").forEach(function (pieza) {
         pieza = pieza.trim();
         if (!pieza) return;
+        if (/^\d{1,2} \d{3}$/.test(pieza)) { malas.push(pieza + " (si es un solo número, quita el espacio; si son dos eventos, ponlos en líneas distintas)"); return; }
         var d = P.leerEdad(pieza, modo);
         if (d) { ev.push(d); return; }
         var partes = pieza.split(/\s+/), ds = partes.map(function (x) { return P.leerEdad(x, modo); });
         if (partes.length > 1 && ds.every(Boolean)) ev.push.apply(ev, ds);
-        else malas.push(pieza);
+        else malas.push(pieza + (/\d\.\d{3}(?!\d)/.test(pieza) ? " (escribe los miles sin separador)" :
+          /\b(BP|AP)\b/i.test(pieza) ? " (si es radiocarbono sin calibrar, calíbralo primero; si ya está calibrado, escribe solo el número o «cal BP»)" : ""));
       });
     });
     return { eventos: ev, malas: malas };
@@ -629,20 +703,38 @@
   function calcEventos() {
     var txt = $("e-edades").value.trim(), modo = $("e-rango").value;
     var lec = leerEdades(txt, modo), eventos = lec.eventos.slice();
-    var tCurva = $("e-curva").value.trim(), curva = null;
-    if (tCurva) {
-      curva = P.leerCurva(tCurva, $("e-escala").value);
-      $("e-curva-nota").innerHTML = curva ? "Curva leída: " + curva.x.length + " puntos, de " + Math.round(curva.x[0]) + " a " + Math.round(curva.x[curva.x.length - 1]) + " años AP." : "<span class='error'>No pude leer la curva: hacen falta al menos dos filas con año y probabilidad.</span>";
-      if (curva) eventos.push(curva);
-    } else $("e-curva-nota").textContent = "";
+    var orden = $("e-orden").value, lista = orden === "lista";
+    var tCurva = $("e-curva").value, errores = [], curva = null;
+    $("e-pos-campo").hidden = !lista;
+    if (tCurva.trim()) {
+      curva = P.leerCurva(tCurva, $("e-escala").value, errores);
+      if (!curva && !errores.length) errores.push("La curva necesita al menos dos filas y densidad positiva en algún punto.");
+      if (curva) {
+        var pos = lista && $("e-pos").value !== "" ? num("e-pos") : eventos.length + 1;
+        if (!Number.isInteger(pos) || pos < 1 || pos > eventos.length + 1 || (lista && $("e-pos").validity.badInput)) {
+          errores.push("La posición debe estar entre 1 y " + (eventos.length + 1) + ".");
+        } else eventos.splice(pos - 1, 0, curva);
+      }
+    }
+    $("e-curva-nota").textContent = curva ? curva.x.length + " puntos, de " + curva.x[0] + " a " + curva.x[curva.x.length - 1] + " AP." : "";
     ultimosEventos = null; $("e-usar").hidden = true;
     ["e-graf", "e-hist"].forEach(function (id) { $(id).innerHTML = ""; });
     $("e-tabla").innerHTML = "";
-    var aviso = lec.malas.length ? "<p class='error'>No entendí: " + lec.malas.map(esc).join(", ") + ".</p>" : "";
-    if (eventos.length < 2) { $("e-res").innerHTML = txt || tCurva ? "<p class='error'>Necesitas al menos dos eventos.</p>" + aviso : ""; return; }
+    if (lec.malas.length) errores.push("Edades sin interpretar: " + lec.malas.join(", ") + ".");
+    if (!Number.isInteger(ANIO)) errores.push("Revisa el año de referencia.");
+    if (eventos.length < 2 && (txt || tCurva.trim())) errores.push("Necesitas al menos dos eventos.");
+    if (errores.length || eventos.length < 2) {
+      $("e-res").innerHTML = errores.length ? "<p class='error'>" + esc(errores.join(" ")) + "</p>" : "";
+      return;
+    }
+    var aviso = "<p class='nota'>" + (lista ? "Orden declarado en la lista." : "Orden inferido por edad central. Comprueba que coincida con la estratigrafía.") + "</p>";
     var conInc = eventos.some(function (d) { return d.tipo !== "fijo"; });
     if (!conInc) {
-      var r = P.recurrenciaPorEventos(eventos.map(function (d) { return d.valor; }));
+      var r = P.recurrenciaPorEventos(eventos.map(function (d) { return d.valor; }), { anioRef: ANIO, orden: orden });
+      if (!r) {
+        $("e-res").innerHTML = "<p class='error'>Revisa fechas posteriores a " + ANIO + ", edades repetidas o un orden incompatible.</p>";
+        return;
+      }
       ultimosEventos = { fijo: r };
       $("e-usar").hidden = false;
       $("e-res").innerHTML = "<div class='cifras'>" +
@@ -656,7 +748,7 @@
         (r.n < 5 ? " Con menos de 5 eventos, el CoV está muy mal restringido." : "") + "</p>" + aviso;
       return;
     }
-    var m = P.recurrenciaEdadesMonteCarlo(eventos, { n: 20000, semilla: 1950, anioRef: ANIO });
+    var m = P.recurrenciaEdadesMonteCarlo(eventos, { n: 20000, semilla: 1950, anioRef: ANIO, orden: orden });
     if (!m || m.error) { $("e-res").innerHTML = "<p class='error'>" + esc(m ? m.error : "Revisa las edades.") + "</p>" + aviso; return; }
     ultimosEventos = { mc: m };
     $("e-usar").hidden = false;
@@ -665,7 +757,7 @@
       "<div class='cifra'><span>μ, intervalo 95 %</span><b>" + Math.round(m.mu.p025) + " – " + Math.round(m.mu.p975) + "</b></div>" +
       "<div class='cifra'><span>CoV (mediana)</span><b>" + (m.cov ? f(m.cov.mediana, 2) : "—") + "</b></div>" +
       "<div class='cifra'><span>Desde el último evento</span><b>" + Math.round(m.te.mediana) + " <small>años</small></b></div>" +
-      "</div><p class='nota'>" + m.eventos + " eventos, " + m.n + " simulaciones que respetan el orden estratigráfico" +
+      "</div><p class='nota'>" + m.eventos + " eventos, " + m.n + " simulaciones que respetan el orden seleccionado" +
       (m.aceptacion < 0.999 ? " (se descartó el " + f(100 * (1 - m.aceptacion), 1) + " % por edades traslapadas)" : "") +
       ". μ = (evento más antiguo − más reciente)/(n − 1); te se cuenta hasta " + ANIO + "." +
       (m.eventos < 5 ? " Con menos de 5 eventos, el CoV está muy mal restringido." : "") + "</p>";
@@ -680,37 +772,64 @@
       return { etiqueta: "Evento " + (i + 1), puntos: bins.map(function (b) { return [(b.x0 + b.x1) / 2, b.densidad]; }), clase: CLASES_EV[i % CLASES_EV.length] };
     }), { titulo: "Edades de los eventos (con el orden impuesto)", etqX: "Edad (años AP)", etqY: "Densidad", dominioX: [lo - pad, hi + pad] });
     histogramaMC($("e-hist"), m.mu, "Intervalo medio de recurrencia (años)");
-    var ord = eventos.slice().sort(function (a, b) { return centro(a) - centro(b); });
+    var ord = m.ordenados;
     $("e-tabla").innerHTML = "<caption>Evento 1 es el más reciente. Las edades simuladas ya respetan el orden.</caption>" +
       tabla(["Evento", "Entrada (años AP)", "Mediana simulada", "Intervalo 95 %", "Intervalo al siguiente (mediana)"], m.edades.map(function (r, i) {
         return [String(i + 1), textoEdad(ord[i]), String(Math.round(r.mediana)), Math.round(r.p025) + " – " + Math.round(r.p975), i < m.intervalos.length ? String(Math.round(m.intervalos[i].mediana)) : "—"];
       }));
   }
-  function centro(d) {
-    if (d.tipo === "uniforme") return (d.min + d.max) / 2;
-    if (d.tipo === "normal") return d.media;
-    if (d.tipo === "curva") { var s0 = 0, s1 = 0; for (var i = 1; i < d.x.length; i++) { var w = 0.5 * (d.p[i] + d.p[i - 1]) * (d.x[i] - d.x[i - 1]); s0 += w; s1 += w * 0.5 * (d.x[i] + d.x[i - 1]); } return s1 / s0; }
-    return d.valor;
+  var vinculo = null;
+  function actualizarAnio() {
+    var campo = $("e-anio"), actual = new Date().getFullYear();
+    campo.placeholder = String(actual);
+    var valor = campo.value === "" && !campo.validity.badInput ? actual : num("e-anio");
+    ANIO = Number.isSafeInteger(valor) && valor > 0 ? valor : NaN;
+    $("e-ref").textContent = isFinite(ANIO) ? "Cálculo referido a " + ANIO + ". El año se conserva al guardar." : "Introduce un año entero positivo.";
+    marcarInvalido("e-anio", !isFinite(ANIO));
   }
-  escuchar(["e-edades", "e-curva"], demorar(calcEventos, 200));
-  escuchar(["e-rango", "e-escala"], calcEventos);
-  $("e-usar").addEventListener("click", function () {
+  function desvincular() {
+    vinculo = null;
+    $("p-origen").textContent = "Modo manual. Las incertidumbres se consideran independientes.";
+    $("p-te-fuente").textContent = "";
+  }
+  function borrarTransferencia() {
+    desvincular();
+    ["p-mu","p-mu-s","p-te","p-te-s"].forEach(function (id) { $(id).value = ""; });
+    $("p-origen").textContent = "La serie cambió. Vuelve a usar las edades en la probabilidad o introduce valores manuales.";
+    calcProbabilidad();
+  }
+  function usarMediana(valor) {
+    desvincular();
+    $("p-mu-s").value = "";
+    $("p-mu").value = valor;
+  }
+  function vincularEventos() {
     var u = ultimosEventos;
     if (!u) return;
-    if (u.fijo) {
-      muestrasTe = null;
-      $("p-mu").value = Math.round(u.fijo.media);
-      $("p-modo").value = "ap"; $("p-te").value = u.fijo.ultimo;
-    } else {
-      var m = u.mc;
-      muestrasTe = m.muestrasTe;
-      $("p-mu").value = Math.round(m.mu.mediana);
-      $("p-mu-s").value = Math.round((m.mu.p84 - m.mu.p16) / 2);
-      $("p-modo").value = "te"; $("p-te").value = Math.round(m.te.mediana);
-      $("p-inc").open = true;
-    }
-    actualizarModo();
+    vinculo = u;
+    $("p-mu-s").value = ""; $("p-te-s").value = "";
+    $("p-modo").value = u.fijo ? "ap" : "te";
+    $("p-mu").value = u.fijo ? u.fijo.media : Number(u.mc.mu.mediana.toPrecision(8));
+    $("p-te").value = u.fijo ? u.fijo.ultimo : Number(u.mc.te.mediana.toPrecision(8));
+    $("p-origen").textContent = "Edades vinculadas al año " + ANIO + ". " +
+      (u.mc ? "Los gráficos usan las medianas. El promedio simulado conserva cada par de μ y te. " : "") +
+      "Editar μ, el último evento o sus incertidumbres activa el modo manual.";
+    if (u.mc) $("p-inc").open = true;
     calcProbabilidad();
+  }
+  actualizarAnio();
+  var diferirEventos = demorar(calcEventos, 200);
+  escuchar(["e-edades", "e-curva", "e-rango", "e-escala", "e-orden", "e-pos", "e-anio"], function (ev) {
+    ultimosEventos = null;
+    $("e-usar").hidden = true;
+    if (ev.target.id === "e-anio") actualizarAnio();
+    if (vinculo) borrarTransferencia();
+    else if (ev.target.id === "e-anio") calcProbabilidad();
+    diferirEventos();
+  });
+  $("e-usar").addEventListener("click", function () {
+    if (!ultimosEventos) return;
+    vincularEventos();
     $("p-mu").scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
@@ -720,6 +839,7 @@
   var ultimaProb = null;
   function actualizarModo() {
     var ap = $("p-modo").value === "ap";
+    $("p-te").min = ap && isFinite(ANIO) ? 1950 - ANIO : 0;
     $("p-te-etq").textContent = ap ? "Edad del último evento (años AP)" : "Años transcurridos te";
   }
   function calcProbabilidad() {
@@ -730,6 +850,7 @@
     marcarInvalido("p-alfa", isFinite(alfa) && (alfa <= 0 || alfa > 2));
     marcarInvalido("p-mu", isFinite(mu) && mu <= 0);
     $("p-te-nota").textContent = ap && isFinite(te0) ? "te = " + te0 + " + (" + ANIO + " − 1950) = " + te + " años." : "";
+    marcarInvalido("p-te", isFinite(te) && te < 0);
     var alfaOk = alfa > 0 && alfa <= 2;
     var pb = alfaOk ? P.probabilidadBPT(mu, alfa, te, dt) : null, pp = P.probabilidadPoisson(mu, dt);
     if (pb === null || pp === null) {
@@ -776,9 +897,8 @@
       return [a === alfa ? "<b>" + a + "</b>" : String(a), a === alfa ? "<b>" + t + "</b>" : t];
     }));
   }
-  // Monte Carlo sobre μ, α y te. muestrasTe (años desde el último evento) lo
-  // llena la sección de edades calibradas cuando el usuario la usa.
-  var muestrasTe = null, ultimaProbMC = null;
+  // Las edades vinculadas mantienen μ y te de la misma simulación.
+  var ultimaProbMC = null;
   function escalar(r, k) {
     var o = new Float64Array(r.ordenado.length);
     for (var i = 0; i < o.length; i++) o[i] = r.ordenado[i] * k;
@@ -789,11 +909,17 @@
     ["p-mu-s", "p-alfa-s", "p-te-s"].forEach(function (id) { marcarInvalido(id, num(id) < 0); });
     var dMu = smu > 0 ? { tipo: "normal", media: mu, sigma: smu } : { tipo: "fijo", valor: mu };
     var dAl = sal > 0 ? { tipo: "normal", media: alfa, sigma: sal } : { tipo: "fijo", valor: alfa };
-    var dTe = muestrasTe ? { tipo: "muestras", valores: muestrasTe } : (ste > 0 ? { tipo: "normal", media: te, sigma: ste } : { tipo: "fijo", valor: te > 0 ? te : 1e-9 });
-    $("p-te-fuente").textContent = muestrasTe ? "El último evento usa las " + muestrasTe.length + " muestras de las edades datadas. Si editas el último evento o su ± 1σ, se dejan de usar." : "";
+    var pares = vinculo && vinculo.mc;
+    var dTe = ste > 0 ? { tipo: "normal", media: te, sigma: ste } : { tipo: "fijo", valor: te };
+    $("p-te-fuente").textContent = pares ? "Se usan " + pares.n + " pares de la cronología aceptada." : "";
     ultimaProbMC = null;
-    if (!(smu > 0 || sal > 0 || ste > 0 || muestrasTe)) { $("p-mc").innerHTML = "<p class='nota'>Escribe al menos una incertidumbre para simular.</p>"; $("p-mc-hist").innerHTML = ""; return; }
-    var r = P.probabilidadMonteCarlo(dMu, dAl, dTe, dt, { n: 50000, semilla: 2026 });
+    if (smu < 0 || sal < 0 || ste < 0 || (ste > 0 && te === 0)) {
+      $("p-mc").innerHTML = "<p class='error'>Revisa las incertidumbres. Con tiempo transcurrido cero usa una edad fija o una curva de edades.</p>";
+      $("p-mc-hist").innerHTML = "";
+      return;
+    }
+    if (!(smu > 0 || sal > 0 || ste > 0 || pares)) { $("p-mc").innerHTML = "<p class='nota'>Escribe al menos una incertidumbre para simular.</p>"; $("p-mc-hist").innerHTML = ""; return; }
+    var r = P.probabilidadMonteCarlo(dMu, dAl, dTe, dt, { n: 50000, semilla: 2026, pares: pares });
     if (!r || !r.bpt.n) { $("p-mc").innerHTML = ""; $("p-mc-hist").innerHTML = ""; return; }
     ultimaProbMC = r;
     var b = r.bpt;
@@ -806,14 +932,16 @@
       "</div><p class='nota'>N = " + b.n + (r.descartadas ? " (" + r.descartadas + " muestras descartadas)" : "") + ".</p>";
     histogramaMC($("p-mc-hist"), escalar(b, 100), "Probabilidad BPT (%)");
   }
-  ["p-te", "p-modo", "p-te-s"].forEach(function (id) { $(id).addEventListener("input", function () { muestrasTe = null; }); $(id).addEventListener("change", function () { muestrasTe = null; }); });
+  escuchar(["p-mu", "p-mu-s", "p-te", "p-modo", "p-te-s"], desvincular);
   escuchar(["p-mu-s", "p-alfa-s", "p-te-s"], demorar(calcProbabilidad, 150));
   escuchar(["p-mu", "p-alfa", "p-modo", "p-te", "p-dt"], demorar(calcProbabilidad, 120));
   $("p-copiar").addEventListener("click", function () {
+    calcProbabilidad();
     var p = ultimaProb;
     if (!p) return;
     var t = "Probabilidad condicional en " + p.dt + " años (μ = " + p.mu + " años, α = " + p.alfa + ", te = " + Math.round(p.te) + " años): BPT " + pct(p.bpt) + "; Poisson " + pct(p.poisson);
     if (ultimaProbMC) t += ". Con incertidumbre (Monte Carlo): BPT promedio " + pct(ultimaProbMC.bpt.media) + ", intervalo 95 % " + pct(ultimaProbMC.bpt.p025) + " – " + pct(ultimaProbMC.bpt.p975);
+    if (vinculo) t += ". Edades de referencia " + ANIO + (vinculo.mc ? ", con pares de μ y te." : ", con fechas fijas.");
     copiar(t, this);
   });
 
@@ -830,6 +958,16 @@
     });
     $("met-wc94").innerHTML = "<caption>Wells y Coppersmith (1994), tablas 2A y 2B: M = a + b·log X. * No significativa al 95 %.</caption>" +
       tabla(["X", "Tipo", "a", "b", "σ", "n", "Rango de X", "Rango de M"], filas);
+    var inversas = [];
+    P.PARAMS.forEach(function (p) {
+      ["SS", "R", "N", "ALL"].forEach(function (t) {
+        var c = P.WC94_X[p][t];
+        inversas.push([p + " (" + P.UNIDADES[p] + ")", P.TIPOS[t], c.a.toFixed(2), c.b.toFixed(2),
+          c.s.toFixed(2), P.WC94_M[p][t].rangoM.join("–"), c.noSig ? "No significativa" : "—"]);
+      });
+    });
+    $("met-wc94-x").innerHTML = "<caption>WC94, tablas 2A y 2B. log₁₀ X = a + b·M. AD es el promedio superficial.</caption>" +
+      tabla(["X", "Mecanismo", "a", "b", "σ (log)", "Rango de M", "Aviso"], inversas);
     var f2 = [];
     ["R", "N", "SS", "SZ"].forEach(function (t) {
       ["RLD", "RW", "RA", "AD"].forEach(function (p) {
@@ -843,7 +981,7 @@
     ["SRL", "RLD", "RA"].forEach(function (p) {
       ["DS", "SS", "SCR"].forEach(function (c) { var k = P.L10[p][c]; f3.push([p, c, k.a.toFixed(2), k.b.toFixed(2)]); });
     });
-    $("met-l10").innerHTML = "<caption>Leonard (2010), tabla 6: Mw = a·log X + b.</caption>" + tabla(["X", "Clase", "a", "b"], f3);
+    $("met-l10").innerHTML = "<caption>Leonard (2010), tabla 6. Mw = a·log X + b. Cotejo primario pendiente para estas filas.</caption>" + tabla(["X", "Clase", "a", "b"], f3);
     var refs = Object.keys(P.REFS).map(function (k) { return P.REFS[k]; });
     refs.push({ completa: "IASPEI (2013). Summary of Magnitude Working Group recommendations on standard procedures for determining earthquake magnitudes from digital data." });
     refs.push({ completa: "Press, W. H., Teukolsky, S. A., Vetterling, W. T., y Flannery, B. P. (2007). Numerical Recipes: The Art of Scientific Computing (3.ª ed.). Cambridge University Press." });
@@ -885,8 +1023,9 @@
   function estado() {
     var d = {};
     campos().forEach(function (e) { if (cambiado(e)) d[e.id] = valorDe(e); });
-    var o = { v: 1, d: d, p: panelActivo() };
-    if (muestrasTe && ultimosEventos && ultimosEventos.mc && muestrasTe === ultimosEventos.mc.muestrasTe) o.te = 1;
+    if (isFinite(ANIO) && (d["e-edades"] || d["e-curva"] || d["p-modo"] === "ap")) d["e-anio"] = String(ANIO);
+    var o = { v: 2, d: d, p: panelActivo() };
+    if (vinculo) o.origen = "edades";
     return o;
   }
   function codificar(o) {
@@ -923,14 +1062,30 @@
     });
     if (o.d["p-mu-s"] || o.d["p-alfa-s"] || o.d["p-te-s"]) $("p-inc").open = true;
     if (o.d["e-curva"]) $("e-oxcal").open = true;
-    if (o.te) {
+    if (o.v === 2 && o.origen === "edades") {
       calcEventos();
-      if (ultimosEventos && ultimosEventos.mc) { muestrasTe = ultimosEventos.mc.muestrasTe; $("p-inc").open = true; }
+      if (ultimosEventos) vincularEventos();
+      else borrarTransferencia();
+    } else if (o.te) {
+      borrarTransferencia();
+      $("p-origen").textContent = "Datos de una versión anterior. Revisa el año y vuelve a transferir las edades para aplicar el cálculo conjunto.";
     }
     if (o.p && $(o.p) && $(o.p).classList.contains("panel")) abrir(o.p);
     return true;
   }
-  var guardarLuego = demorar(guardar, 400);
+  // Guardar la última edición incluso si se recarga durante el retardo.
+  var pendienteGuardar = false;
+  function guardarPendiente() {
+    if (!pendienteGuardar) return;
+    pendienteGuardar = false;
+    guardar();
+  }
+  var diferirGuardado = demorar(guardarPendiente, 400);
+  function guardarLuego() {
+    pendienteGuardar = true;
+    diferirGuardado();
+  }
+  window.addEventListener("pagehide", guardarPendiente);
   document.querySelector("main").addEventListener("input", guardarLuego);
   document.querySelector("main").addEventListener("change", guardarLuego);
   document.querySelectorAll("main button").forEach(function (b) { b.addEventListener("click", guardarLuego); });
@@ -944,6 +1099,7 @@
   });
   $("i-borrar").addEventListener("click", function () {
     if (!window.confirm("¿Borrar todos los datos escritos en la calculadora?")) return;
+    pendienteGuardar = false;
     try { localStorage.removeItem(CLAVE); } catch (err) { /* nada */ }
     var p = panelActivo();
     location.href = location.href.split("#")[0] + "#" + p;
@@ -955,12 +1111,17 @@
   function primeroDato(e) { return e.tagName !== "SELECT" && !esMarca(e); }
   var abiertosAntes = [];
   function prepararInforme() {
+    calcEventos();
+    calcProbabilidad();
+    calcTrinchera();
     var conDatos = false;
     document.querySelectorAll(".panel").forEach(function (panel) {
       if (panel.id === "metodologia") return;
       var tarjetas = panel.querySelectorAll(".tarjeta"), hayPanel = false;
       tarjetas.forEach(function (t) {
         var cs = campos(t), hay = cs.some(function (e) { return primeroDato(e) && cambiado(e); });
+        // El selector de regresión es una opción del gráfico, no una entrada.
+        if (t.id === "m-salida") hay = ultimoMag.length > 0;
         t.classList.toggle("sin-datos", cs.length > 0 && !hay);
         if (hay) hayPanel = true;
       });
@@ -1089,7 +1250,7 @@
     if (restaurado) $("i-nota").textContent = "Se recuperaron los datos de tu última sesión en este navegador.";
     if (restaurado && hash && $(hash) && $(hash).classList.contains("panel")) abrir(hash);
   }
-  calcMagnitud(); calcInversa(); calcConv(); calcProbabilidad();
+  calcMagnitud(); calcInversa(); calcConv(); calcProbabilidad(); calcTrinchera();
   if (document.readyState === "complete") renderizarEcuaciones();
   else window.addEventListener("load", renderizarEcuaciones);
 })();

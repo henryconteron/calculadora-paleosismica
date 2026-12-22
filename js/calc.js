@@ -257,7 +257,30 @@
   //   { ref, param, tipo, M, sigmaReg, sigmaEnt, sigma, pendiente, ecuacion, avisos[] }
   // pendiente = dM/dlog(X), usada para los gráficos y la propagación.
 
+  // sigma se conserva para clientes anteriores. Las salidas usan sigmaTotal
+  // solo cuando hay dispersión del modelo y una σ de medición declarada.
+  function clasificar(r, x, sx, fuera, cautela) {
+    var medida = esNumero(sx) && sx >= 0;
+    var modelo = r.sigmaReg !== null;
+    r.sigmaTotal = modelo && medida ? r.sigma : null;
+    r.incertidumbre = modelo ? (medida ? "Combinada" : "Solo regresión")
+      : (medida ? "Solo entrada" : "Desconocida");
+    r.sigmaVisible = modelo ? r.sigma : null;
+    r.estado = r.noSig ? "No significativa" : fuera ? "Extrapolación"
+      : cautela ? "Uso condicionado" : "Principal";
+    r.principal = r.estado === "Principal";
+    if (esPositivo(sx) && sx / x >= 0.3) {
+      r.avisos.push("Error relativo ≥ 30 %. La aproximación lineal puede ser imprecisa.");
+    }
+    if (r.rangoX && esPositivo(sx) && !fuera &&
+        (x - sx < r.rangoX[0] || x + sx > r.rangoX[1])) {
+      r.avisos.push("El intervalo de entrada ±1σ rebasa el rango observado.");
+    }
+    return r;
+  }
+
   function magnitudWC94(param, tipo, valor, sValor) {
+    if (sValor < 0) return null;
     var c = WC94_M[param] && WC94_M[param][tipo];
     if (!c || !esPositivo(valor)) return null;
     var M = c.a + c.b * log10(valor);
@@ -266,17 +289,19 @@
     if (c.noSig) avisos.push("La fuente indica que esta regresión no es significativa al 95 %.");
     if (fueraDeRango(c.rangoX, valor)) avisos.push("Valor fuera del rango de datos de la regresión (" + txtRango(c.rangoX, UNIDADES[param]) + ").");
     if (fueraDeRango(c.rangoM, M)) avisos.push("M fuera del rango de magnitudes de la regresión (" + txtRango(c.rangoM) + ").");
-    return {
+    if (!c.rangoX) avisos.push("Sin límite de X confirmado. Solo se comprueba M.");
+    return clasificar({
       ref: "WC94", param: param, tipo: tipo, M: M,
       sigmaReg: c.s, sigmaEnt: sEnt, sigma: combinar(c.s, sEnt), n: c.n,
       a: c.a, pendiente: c.b, rangoX: c.rangoX, rangoM: c.rangoM, noSig: !!c.noSig,
       ecuacion: "M = " + c.a.toFixed(2) + " + " + c.b.toFixed(2) + "·log " + param,
       avisos: avisos
-    };
+    }, valor, sValor, fueraDeRango(c.rangoX, valor) || fueraDeRango(c.rangoM, M));
   }
 
   // tipo (opcional): tipo de falla elegido, para avisar si SCR se aplica a rumbo.
   function magnitudL10(param, clase, valor, sValor, tipo) {
+    if (sValor < 0) return null;
     var c = L10[param] && L10[param][clase];
     if (!c || !esPositivo(valor)) return null;
     var M = c.a * log10(valor) + c.b;
@@ -288,37 +313,44 @@
       rango = param === "RLD" ? [3.4, 45] : [3.4, 65];
       if (fueraDeRango(rango, valor)) avisos.push("Para rumbo, la fuente plantea esta relación para " + txtRango(rango, "km") + "; fuera de ese rango propone otro régimen de escalamiento.");
     }
-    if (clase === "DS" && (param === "RLD" || param === "SRL") && valor < 5) {
+    var corta = clase === "DS" && (param === "RLD" || param === "SRL") && valor <= 5;
+    if (corta) {
       avisos.push("Para fallas según buzamiento, la fuente aplica la relación con la longitud a rupturas de más de 5 km.");
     }
     if (clase === "SCR" && param === "SRL") avisos.push("Para SCR la fuente supone SRL ≈ RLD porque los sismos son someros, y no prefiere esta relación.");
     if (clase === "SCR" && tipo === "SS") avisos.push("Las relaciones SCR de Leonard (2010) salen de sismos de falla según buzamiento; Leonard (2014) señala que no hay datos de rumbo en SCR.");
-    return {
+    return clasificar({
       ref: "L10", param: param, tipo: clase, M: M,
       sigmaReg: null, sigmaEnt: sEnt, sigma: combinar(null, sEnt),
       a: c.b, pendiente: c.a, rangoX: rango, rangoM: null,
       ecuacion: "Mw = " + c.a.toFixed(2) + "·log " + param + " + " + c.b.toFixed(2),
       avisos: avisos
-    };
+    }, valor, sValor, corta || fueraDeRango(rango, valor),
+      clase === "SCR" && (tipo === "SS" || param === "SRL"));
   }
 
   function magnitudHB02(area, sArea) {
-    if (!esPositivo(area)) return null;
+    if (!esPositivo(area) || sArea < 0) return null;
     var M, ec, err, k;
     if (area <= 537) { k = 1; M = log10(area) + 3.98; ec = "M = log A + 3.98"; err = 0.03; }
     else { k = 4 / 3; M = (4 / 3) * log10(area) + 3.07; ec = "M = (4/3)·log A + 3.07"; err = 0.04; }
     var sEnt = sigmaEntrada(k, area, sArea);
-    return {
+    var avisos = ["Solo se conoce el error del intercepto (±" + err.toFixed(2) + "). Falta la dispersión del modelo."];
+    if (esPositivo(sArea) && area - sArea <= 537 && area + sArea > 537) {
+      avisos.push("El intervalo ±1σ cruza 537 km². La propagación lineal usa solo la pendiente del valor central.");
+    }
+    return clasificar({
       ref: "HB02", param: "RA", tipo: "SS", M: M,
       sigmaReg: null, sigmaEnt: sEnt, sigma: combinar(null, sEnt),
       a: M - k * log10(area), pendiente: k, rangoX: null, rangoM: null, bilineal: true,
       ecuacion: ec,
-      avisos: ["La fuente reporta solo el error del intercepto (±" + err.toFixed(2) + "), no la dispersión de los datos."]
-    };
+      avisos: avisos
+    }, area, sArea);
   }
 
   // Thingbaijam et al. (2017) invertida: Mw = (log X − a)/b; σ_M = σ/b.
   function magnitudTMG17(param, tipo, valor, sValor) {
+    if (sValor < 0) return null;
     var cat = TMG17[tipo];
     var c = cat && cat[param];
     if (!c || !esPositivo(valor)) return null;
@@ -331,13 +363,13 @@
     if (fueraDeRango(cat.rangoM, M)) avisos.push("Mw fuera del rango de la regresión (" + txtRango(cat.rangoM) + ").");
     if (param === "AD") avisos.push("D de esta relación es el deslizamiento promedio sobre el plano de falla (modelos de falla finita), no el desplazamiento medido en superficie.");
     else avisos.push("Dimensiones de modelos de falla finita, comparables a la ruptura en el subsuelo.");
-    return {
+    return clasificar({
       ref: "TMG17", param: param, tipo: tipo, M: M,
       sigmaReg: sReg, sigmaEnt: sEnt, sigma: combinar(sReg, sEnt),
       a: -c.a / c.b, pendiente: k, rangoX: c.rangoX, rangoM: cat.rangoM,
       ecuacion: "log " + param + " = " + c.a.toFixed(3) + " + " + c.b.toFixed(3) + "·Mw (invertida)",
       avisos: avisos
-    };
+    }, valor, sValor, fueraDeRango(c.rangoX, valor) || fueraDeRango(cat.rangoM, M));
   }
 
   // Todas las magnitudes aplicables.
@@ -356,10 +388,10 @@
       var s = (e && typeof e === "object") ? e.s : NaN;
       if (!esPositivo(v)) return;
       var r;
-      if (usar.WC94 && (r = magnitudWC94(p, tipo, v, s))) res.push(r);
+      if (usar.WC94 && (p !== "AD" || opciones.origenAD === "superficie") && (r = magnitudWC94(p, tipo, v, s))) res.push(r);
       if (usar.L10 && claseL10 && L10[p] && (r = magnitudL10(p, claseL10, v, s, tipo))) res.push(r);
       if (usar.HB02 && p === "RA" && tipo === "SS" && !scr && (r = magnitudHB02(v, s))) res.push(r);
-      if (usar.TMG17 && (r = magnitudTMG17(p, tipo, v, s))) res.push(r);
+      if (usar.TMG17 && (p !== "AD" || opciones.origenAD === "plano") && (r = magnitudTMG17(p, tipo, v, s))) res.push(r);
     });
     return res;
   }
@@ -426,6 +458,7 @@
   }
   // Incertidumbre de Mw por propagación lineal en log: σ_logM0² = Σ (σi/(xi·ln10))².
   function momentoConIncertidumbre(e) {
+    if ([e.sL, e.sW, e.sD, e.smu].some(function (s) { return s < 0; })) return null;
     var m0 = momentoSismico(e.L, e.W, e.D, e.mu);
     if (m0 === null) return null;
     var s2 = 0;
@@ -474,7 +507,7 @@
   }
   // Distribución: { tipo: "normal", media, sigma } | { tipo: "uniforme", min, max } | { tipo: "fijo", valor }
   // Las normales se truncan en > 0 (desplazamientos, edades y tasas son positivos).
-  function muestreador(dist, rnd) {
+  function muestreador(dist, rnd, minimoEdad) {
     if (dist.tipo === "uniforme") {
       return function () { return dist.min + (dist.max - dist.min) * rnd(); };
     }
@@ -482,7 +515,7 @@
       return function () {
         for (var k = 0; k < 1000; k++) {
           var x = dist.media + dist.sigma * normalEstandar(rnd);
-          if (x > 0) return x;
+          if (minimoEdad === undefined ? x > 0 : x >= minimoEdad) return x;
         }
         return NaN;
       };
@@ -496,7 +529,12 @@
         var u = rnd() * tot, lo = 0, hi = cdf.length - 1;
         while (hi - lo > 1) { var m = (lo + hi) >> 1; if (cdf[m] < u) lo = m; else hi = m; }
         var w = cdf[hi] - cdf[lo];
-        return xs[lo] + (w > 0 ? (u - cdf[lo]) / w : 0.5) * (xs[hi] - xs[lo]);
+        // Invertir la integral de la densidad lineal, con raíz racionalizada.
+        var q = w > 0 ? (u - cdf[lo]) / w : 0;
+        var a = ps[lo], b = ps[hi];
+        var den = a + Math.sqrt((1 - q) * a * a + q * b * b);
+        var t = den ? q * (a + b) / den : 0;
+        return xs[lo] + t * (xs[hi] - xs[lo]);
       };
     }
     if (dist.tipo === "muestras") {
@@ -624,9 +662,15 @@
   }
   // Intervalo medio a partir de n eventos datados (años antes del presente).
   // μ = (t_más antiguo − t_más reciente)/(n − 1); error estándar de la media = s/√(n−1).
-  function recurrenciaPorEventos(edades) {
-    var e = (edades || []).filter(esPositivo).slice().sort(function (a, b) { return a - b; });
-    if (e.length < 2) return null;
+  function recurrenciaPorEventos(edades, opciones) {
+    opciones = opciones || {};
+    var anio = opciones.anioRef ?? new Date().getFullYear();
+    var e = (edades || []).slice();
+    if (!Number.isInteger(anio) || e.length < 2 || !e.every(function (x) {
+      return esNumero(x) && x >= 1950 - anio;
+    })) return null;
+    if (opciones.orden !== "lista") e.sort(function (a, b) { return a - b; });
+    if (e.some(function (x, i) { return i && x <= e[i - 1]; })) return null;
     var intervalos = [];
     for (var i = 1; i < e.length; i++) intervalos.push(e[i] - e[i - 1]);
     var media = (e[e.length - 1] - e[0]) / (e.length - 1);
@@ -795,17 +839,28 @@
     return r;
   }
   // Lee un perfil pegado como texto: dos columnas (distancia y cota) por línea.
-  function leerPerfil(texto) {
-    var pts = [];
-    String(texto || "").split(/\r?\n/).forEach(function (l) {
-      l = l.trim();
-      // Con tabuladores, punto y coma o espacios como separador, la coma es decimal.
-      var c = (/[;\t\s]/.test(l) ? l.split(/[;\t\s]+/).map(function (x) { return x.replace(",", "."); }) : l.split(","))
-        .map(function (x) { return parseFloat(x); });
-      if (c.length >= 2 && isFinite(c[0]) && isFinite(c[1])) pts.push([c[0], c[1]]);
+  function leerPerfil(texto, errores, esCurva) {
+    var pts = [], vistas = new Map(), fallos = [];
+    var numero = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+    String(texto || "").split(/\r\n?|\n/).forEach(function (linea, i) {
+      var l = linea.trim(), fila = "Línea " + (i + 1) + ". ";
+      if (!l) return;
+      var c = l.includes(";") ? l.split(";")
+        : l.includes("\t") ? l.split("\t")
+        : /^[^,\s]+, *[^,\s]+$/.test(l) ? l.split(",") : l.split(/\s+/);
+      c = c.map(function (x) { return x.trim().replace(",", "."); });
+      if (c.length !== 2 || !c.every(function (x) { return numero.test(x) && isFinite(Number(x)); })) {
+        fallos.push(fila + "Se esperan dos números sin unidades.");
+        return;
+      }
+      var x = Number(c[0]), y = Number(c[1]);
+      if (esCurva && y < 0) fallos.push(fila + "Densidad negativa.");
+      if (vistas.has(x)) fallos.push(fila + "Primera columna repetida de la línea " + vistas.get(x) + ".");
+      else vistas.set(x, i + 1);
+      pts.push([x, y]);
     });
-    pts.sort(function (a, b) { return a[0] - b[0]; });
-    return pts;
+    if (errores) fallos.forEach(function (e) { errores.push(e); });
+    return fallos.length ? [] : pts.sort(function (a, b) { return a[0] - b[0]; });
   }
 
   // ===========================================================================
@@ -876,8 +931,10 @@
   //             bGR, Mmin, Mmax, ruptura: true|false }
   function magnitudDesdeTrinchera(d, opciones) {
     opciones = opciones || {};
-    if (!esPositivo(d)) return null;
+    if (!esPositivo(d) || opciones.sigmaD < 0) return null;
     var tipo = opciones.tipo || "ALL";
+    if (!["N", "R", "SS", "ALL"].includes(tipo)) return null;
+    if (opciones.xL != null && !(esNumero(opciones.xL) && opciones.xL >= 0 && opciones.xL <= 0.5)) return null;
     // AD–M: para inversas, la regresión de Moss et al. (2022) para rupturas completas
     // (la de inversas de WC94 no es significativa); para el resto, WC94 tabla 2B.
     var tipoAD = tipo === "R" ? "R" : (WC94_X.AD[tipo] ? tipo : "ALL");
@@ -887,10 +944,14 @@
     var sMed = esPositivo(opciones.sigmaD) ? opciones.sigmaD / (d * Math.LN10) : 0;
     var sigma = Math.sqrt(coef.s * coef.s + sMed * sMed);
     var Mmin = esNumero(opciones.Mmin) ? opciones.Mmin : 5.5, Mmax = esNumero(opciones.Mmax) ? opciones.Mmax : 8.2;
-    if (!(Mmax > Mmin)) return null;
+    // Cuadratura de puntos medios con celdas completas dentro del soporte.
+    var ancho = Mmax - Mmin;
+    if (ancho < 0.01 - 1e-12 || ancho > 20) return null;
     var bGR = esPositivo(opciones.bGR) ? opciones.bGR : 1;
-    var paso = 0.01, Ms = [], post = [], suma = 0, logd = log10(d);
-    for (var M = Mmin; M <= Mmax + 1e-9; M += paso) {
+    var n = Math.max(10, Math.ceil(ancho / 0.01 - 1e-10));
+    var paso = ancho / n, Ms = [], post = [], suma = 0, logd = log10(d);
+    for (var celda = 0; celda < n; celda++) {
+      var M = Mmin + (celda + 0.5) * paso;
       var pr = opciones.apriori === "gr" ? Math.pow(10, -bGR * (M - Mmin)) : 1;
       if (opciones.ruptura !== false) pr *= probRupturaSuperficial(M);
       var v = pr * verosimilitudTrinchera(logd, M, coef, sigma, modelo, opciones.xL);
@@ -906,17 +967,47 @@
     function cuantil(p) {
       for (var j = 0; j < cdf.length; j++) if (cdf[j] >= p) {
         var c0 = j ? cdf[j - 1] : 0;
-        return Ms[j] - paso + paso * (p - c0) / Math.max(cdf[j] - c0, 1e-300) + paso / 2;
+        var fraccion = (p - c0) / Math.max(cdf[j] - c0, 1e-300);
+        return Math.min(Mmax, Math.max(Mmin, Mmin + (j + fraccion) * paso));
       }
       return Ms[Ms.length - 1];
     }
     var media = 0;
     for (var k = 0; k < post.length; k++) media += Ms[k] * post[k] * paso;
     return {
-      M: Ms, densidad: post, moda: Ms[iModa], media: media,
+      paso: paso, M: Ms, densidad: post, moda: Ms[iModa], media: media,
       mediana: cuantil(0.5), p025: cuantil(0.025), p16: cuantil(0.16), p84: cuantil(0.84), p975: cuantil(0.975),
       modelo: modelo, tipoAD: tipoAD, fuenteAD: fuenteAD, coef: coef, sigma: sigma,
       enBorde: post[0] > 0.05 * post[iModa] || post[post.length - 1] > 0.05 * post[iModa]
+    };
+  }
+
+  // Calcula la masa diagnóstica sobre el soporte solicitado antes de restringirlo.
+  // En Moss se deducen los extremos a partir de los eventos retenidos (§4.2).
+  function evaluarTrinchera(d, opciones) {
+    var o = opciones || {}, tipo = o.tipo || "ALL";
+    var completa = magnitudDesdeTrinchera(d, o);
+    if (!completa) return null;
+    var rango = tipo === "R" ? [4.7, 8.02] : WC94_M.AD[tipo].rangoM;
+    var min = o.Mmin ?? 5.5, max = o.Mmax ?? 8.2;
+    var ini = Math.max(min, rango[0]), fin = Math.min(max, rango[1]);
+    var fuera = min < rango[0] || max > rango[1];
+    var masa = 0;
+    if (fin <= ini) masa = 1;
+    else if (fuera) {
+      completa.densidad.forEach(function (densidad, i) {
+        var izq = min + i * completa.paso, der = izq + completa.paso;
+        var dentro = Math.max(0, Math.min(der, fin) - Math.max(izq, ini));
+        masa += densidad * (completa.paso - dentro);
+      });
+    }
+    var limitar = fuera && !o.extrapolar;
+    var resultado = limitar ? (fin - ini < 0.01 - 1e-12 ? null :
+      magnitudDesdeTrinchera(d, Object.assign({}, o, { Mmin: ini, Mmax: fin }))) : completa;
+    return {
+      rango: rango, masaFuera: Math.min(1, Math.max(0, masa)),
+      soporte: limitar ? [ini, fin] : [min, max], fuera: fuera, resultado: resultado,
+      componente: tipo === "R" ? "desplazamiento vertical" : "desplazamiento superficial"
     };
   }
 
@@ -926,38 +1017,57 @@
   // Lee una curva de probabilidad pegada (dos columnas: año y probabilidad), por
   // ejemplo exportada de OxCal. escala "ap": años AP; "dc": años calendario d.C.
   // (a.C. negativos), que se pasan a AP con AP = 1950 − año.
-  function leerCurva(texto, escala) {
-    var pts = leerPerfil(texto).map(function (q) { return [escala === "dc" ? 1950 - q[0] : q[0], q[1]]; });
-    pts.sort(function (a, b) { return a[0] - b[0]; });
-    var x = [], p = [];
+  function leerCurva(texto, escala, errores) {
+    var pts = leerPerfil(texto, errores, true);
+    if (escala === "dc") pts.reverse();
+    var d = { tipo: "curva", x: [], p: [] };
     pts.forEach(function (q) {
-      if (x.length && q[0] === x[x.length - 1]) { p[p.length - 1] = Math.max(p[p.length - 1], q[1]); return; }
-      x.push(q[0]); p.push(Math.max(0, q[1]));
+      d.x.push(escala === "dc" ? 1950 - q[0] : q[0]);
+      d.p.push(q[1]);
     });
-    var d = { tipo: "curva", x: x, p: p };
-    return validarDist(d) ? d : null;
+    if (!validarDist(d)) return null;
+    // Normalizar evita desbordar el cuadrado de los pesos en la inversión.
+    var maximo = d.p.reduce(function (a, b) { return Math.max(a, b); }, 0);
+    d.p = d.p.map(function (y) { return y / maximo; });
+    return d;
   }
   // Interpreta una línea de edad: "1250", "1250 ± 50", "1250+-50", "1200-1350", "1200 – 1350", "1200 a 1350".
   // modoRango: "uniforme" (el rango 2σ como uniforme) o "normal" (media al centro, σ = rango/4).
   function leerEdad(txt, modoRango) {
     var t = String(txt).trim();
     if (!t) return null;
-    var m = t.match(/^(\d+(?:\.\d+)?)\s*(?:±|\+\/?-)\s*(\d+(?:\.\d+)?)$/);
-    if (m) { var mu = +m[1], sd = +m[2]; return mu > 0 ? (sd > 0 ? { tipo: "normal", media: mu, sigma: sd } : { tipo: "fijo", valor: mu }) : null; }
-    m = t.match(/^(\d+(?:\.\d+)?)\s*(?:-|–|—|a)\s*(\d+(?:\.\d+)?)$/);
+    // «cal BP» o «cal AP» al final se acepta; «BP» solo no, porque suele ser radiocarbono sin calibrar.
+    t = t.replace(/\u2212/g, "-").replace(/\s*cal\.?\s*(?:BP|AP)\.?$/i, "").trim();
+    // «1.200» puede ser mil doscientos o 1,2 años: no se adivina.
+    if (/(?:^|[^\d.])[1-9]\d{0,2}\.\d{3}(?!\d)/.test(t)) return null;
+    var m = t.match(/^([+-]?\d+(?:\.\d+)?)\s*(?:±|\+\/?-)\s*(\d+(?:\.\d+)?)$/);
+    if (m) {
+      var mu = +m[1], sd = +m[2];
+      if (!esNumero(mu) || !esNumero(sd)) return null;
+      return sd > 0 ? { tipo: "normal", media: mu, sigma: sd } : { tipo: "fijo", valor: mu };
+    }
+    m = t.match(/^([+-]?\d+(?:\.\d+)?)\s*(?:-|–|—|a)\s*([+-]?\d+(?:\.\d+)?)$/);
     if (m) {
       var a = Math.min(+m[1], +m[2]), b = Math.max(+m[1], +m[2]);
-      if (!(b > a)) return a > 0 ? { tipo: "fijo", valor: a } : null;
+      if (!esNumero(a) || !esNumero(b)) return null;
+      if (a === b) return { tipo: "fijo", valor: a };
       return modoRango === "normal" ? { tipo: "normal", media: (a + b) / 2, sigma: (b - a) / 4 } : { tipo: "uniforme", min: a, max: b };
     }
-    m = t.match(/^(\d+(?:\.\d+)?)$/);
-    if (m && +m[1] > 0) return { tipo: "fijo", valor: +m[1] };
-    return null;
+    return /^[+-]?\d+(?:\.\d+)?$/.test(t) && esNumero(+t) ? { tipo: "fijo", valor: +t } : null;
   }
   function centroDist(d) {
     if (d.tipo === "uniforme") return (d.min + d.max) / 2;
     if (d.tipo === "normal") return d.media;
-    if (d.tipo === "curva") { var s0 = 0, s1 = 0; for (var i = 1; i < d.x.length; i++) { var w = 0.5 * (d.p[i] + d.p[i - 1]) * (d.x[i] - d.x[i - 1]); s0 += w; s1 += w * 0.5 * (d.x[i] + d.x[i - 1]); } return s1 / s0; }
+    if (d.tipo === "curva") {
+      var masa = 0, momento = 0;
+      for (var i = 1; i < d.x.length; i++) {
+        var x = d.x[i - 1], h = d.x[i] - x, a = d.p[i - 1], b = d.p[i];
+        var w = h * (a + b) / 2;
+        masa += w;
+        momento += x * w + h * h * (a + 2 * b) / 6;
+      }
+      return momento / masa;
+    }
     return d.valor;
   }
   // Monte Carlo de la recurrencia: muestrea cada edad, conserva solo los juegos que
@@ -966,18 +1076,45 @@
   // los años transcurridos desde el último evento hasta anioRef.
   function recurrenciaEdadesMonteCarlo(eventos, opciones) {
     opciones = opciones || {};
-    var ev = (eventos || []).filter(validarDist);
-    if (ev.length < 2 || ev.length !== (eventos || []).length) return null;
-    ev = ev.slice().sort(function (a, b) { return centroDist(a) - centroDist(b); });
-    var n = opciones.n || 20000, anio = opciones.anioRef || 2026, rnd = generador(opciones.semilla || 1950);
-    var sm = ev.map(function (d) { return muestreador(d, rnd); });
+    var ev = (eventos || []).slice();
+    var n = opciones.n || 20000, anio = opciones.anioRef ?? new Date().getFullYear();
+    if (ev.length < 2 || !Number.isInteger(anio)) return null;
+    var minimo = 1950 - anio;
+    // AP puede ser negativo. Las demás magnitudes conservan su validación positiva.
+    var fijas = new Set();
+    for (var d of ev) {
+      if (!d) return null;
+      var inicio;
+      if (d.tipo === "fijo") {
+        inicio = d.valor;
+        if (fijas.has(inicio)) return { error: "Hay edades fijas duplicadas." };
+        fijas.add(inicio);
+      } else if (d.tipo === "normal" && esNumero(d.sigma) && d.sigma >= 0) inicio = d.media;
+      else if (d.tipo === "uniforme" && esNumero(d.max) && d.max > d.min) inicio = d.min;
+      else if (d.tipo === "curva" && validarDist(d) && d.x.every(esNumero) && d.p.every(esNumero)) inicio = d.x[0];
+      else return null;
+      if (!esNumero(inicio)) return null;
+      if (inicio < minimo) return { error: "La fecha o el rango incluye años posteriores a " + anio + "." };
+    }
+    if (opciones.orden !== "lista") ev.sort(function (a, b) { return centroDist(a) - centroDist(b); });
+    // Comprobar primero que los soportes admiten un orden estricto.
+    var limite = -Infinity;
+    for (var dato of ev) {
+      var libre = dato.tipo === "normal" && dato.sigma > 0;
+      var inferior = libre ? minimo : dato.tipo === "uniforme" ? dato.min : dato.tipo === "curva" ? dato.x[0] : centroDist(dato);
+      var superior = libre ? Infinity : dato.tipo === "uniforme" ? dato.max : dato.tipo === "curva" ? dato.x[dato.x.length - 1] : inferior;
+      if (superior <= limite) return { error: "El orden solicitado es incompatible con las edades." };
+      limite = Math.max(limite, inferior);
+    }
+    var rnd = generador(opciones.semilla || 1950);
+    var sm = ev.map(function (d) { return muestreador(d, rnd, minimo); });
     var mus = [], covs = [], tes = [], ints = ev.slice(1).map(function () { return []; }), edades = ev.map(function () { return []; });
     var intentos = 0, maxIntentos = n * 200;
     while (mus.length < n && intentos < maxIntentos) {
       intentos++;
       var e = sm.map(function (f) { return f(); }), ok = true;
       for (var i = 1; i < e.length; i++) if (!(e[i] > e[i - 1])) { ok = false; break; }
-      if (!ok || !(e[0] > 0)) continue;
+      if (!ok || !(e[0] >= minimo)) continue;
       var mu = (e[e.length - 1] - e[0]) / (e.length - 1);
       mus.push(mu);
       tes.push(e[0] + (anio - 1950));
@@ -989,11 +1126,11 @@
         covs.push(Math.sqrt(s2 / (e.length - 2)) / mu);
       }
     }
-    if (!mus.length) return { error: "Ninguna simulación respeta el orden de los eventos: revisa que las edades no se traslapen por completo." };
+    if (mus.length < n) return { error: "Solo se aceptaron " + mus.length + " de las " + n + " simulaciones solicitadas. Revisa el orden y el solapamiento." };
     return {
       n: mus.length, aceptacion: mus.length / intentos, eventos: ev.length,
       mu: resumen(mus), cov: covs.length ? resumen(covs) : null, te: resumen(tes),
-      muestrasTe: tes, intervalos: ints.map(resumen), edades: edades.map(resumen)
+      ordenados: ev, muestrasMu: mus, muestrasTe: tes, intervalos: ints.map(resumen), edades: edades.map(resumen)
     };
   }
 
@@ -1003,13 +1140,21 @@
   // es la probabilidad marginal (promedio sobre la incertidumbre de los parámetros).
   function probabilidadMonteCarlo(distMu, distAlfa, distTe, dt, opciones) {
     opciones = opciones || {};
-    if (!validarDist(distMu) || !validarDist(distAlfa) || !validarDist(distTe) || !esPositivo(dt)) return null;
-    var n = opciones.n || 50000;
+    if (!validarDist(distAlfa) || !esPositivo(dt)) return null;
+    var pares = opciones.pares;
+    if (pares) {
+      if (!Array.isArray(pares.muestrasMu) || !Array.isArray(pares.muestrasTe) ||
+          !pares.muestrasMu.length || pares.muestrasMu.length !== pares.muestrasTe.length ||
+          !pares.muestrasMu.every(esPositivo) ||
+          !pares.muestrasTe.every(function (x) { return esNumero(x) && x >= 0; })) return null;
+    } else if (!validarDist(distMu) || !distTe ||
+        !(distTe.tipo === "fijo" && distTe.valor === 0 || validarDist(distTe))) return null;
+    var n = pares ? pares.muestrasMu.length : opciones.n || 50000;
     var rnd = generador(opciones.semilla || 777);
-    var sM = muestreador(distMu, rnd), sA = muestreador(distAlfa, rnd), sT = muestreador(distTe, rnd);
+    var sM = !pares && muestreador(distMu, rnd), sA = muestreador(distAlfa, rnd), sT = !pares && muestreador(distTe, rnd);
     var pb = new Array(n), pp = new Array(n);
     for (var i = 0; i < n; i++) {
-      var m = sM(), a = sA(), t = sT();
+      var m = pares ? pares.muestrasMu[i] : sM(), a = sA(), t = pares ? pares.muestrasTe[i] : sT();
       var b = probabilidadBPT(m, a, t, dt), q = probabilidadPoisson(m, dt);
       pb[i] = b === null ? NaN : b;
       pp[i] = q === null ? NaN : q;
@@ -1087,7 +1232,7 @@
     ajusteLineal: ajusteLineal, netoDesdeSeparacion: netoDesdeSeparacion,
     analizarEscarpe: analizarEscarpe, leerPerfil: leerPerfil,
     lnGamma: lnGamma, gammaPdf: gammaPdf, probRupturaSuperficial: probRupturaSuperficial,
-    verosimilitudTrinchera: verosimilitudTrinchera, magnitudDesdeTrinchera: magnitudDesdeTrinchera,
-    leerCurva: leerCurva, leerEdad: leerEdad, recurrenciaEdadesMonteCarlo: recurrenciaEdadesMonteCarlo
+    verosimilitudTrinchera: verosimilitudTrinchera, magnitudDesdeTrinchera: magnitudDesdeTrinchera, evaluarTrinchera: evaluarTrinchera,
+    centroDist: centroDist, leerCurva: leerCurva, leerEdad: leerEdad, recurrenciaEdadesMonteCarlo: recurrenciaEdadesMonteCarlo
   };
 });

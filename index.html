@@ -60,7 +60,7 @@
           <h2>Magnitud a partir de la ruptura</h2>
           <button class="boton suave" id="m-ejemplo" type="button">Ejemplo: Landers 1992</button>
         </div>
-        <p class="nota">Llena uno o varios parámetros. Cada uno se evalúa con las relaciones aplicables al tipo de falla. El campo ± es la incertidumbre de tu medición (1σ) y se suma a la dispersión de la regresión.</p>
+        <p class="nota">Escribe los parámetros medidos y, si la conoces, su incertidumbre (1σ). Dejarla vacía indica que no se ha especificado. Usa cero solo para una entrada tratada como fija.</p>
         <div class="fila">
           <label class="campo">Tipo de falla
             <select id="m-tipo">
@@ -76,6 +76,15 @@
 
         <p class="nota" id="m-aplica"></p>
         <div class="rejilla-entradas" id="m-entradas"></div>
+        <label class="campo" id="m-origen-campo" hidden>Origen del desplazamiento AD
+          <select id="m-origen">
+            <option value="">Elige qué representa la medida</option>
+            <option value="superficie">Promedio superficial (WC94)</option>
+            <option value="plano">Promedio sobre el plano de falla (TMG17)</option>
+            <option value="puntual">Medición local en un punto</option>
+          </select>
+        </label>
+        <p id="m-alerta" class="aviso" role="status" hidden></p>
         <details class="desplegable" id="m-avanzadas">
           <summary>Opciones avanzadas: relaciones a usar</summary>
           <fieldset class="relaciones">
@@ -103,14 +112,17 @@
           </div>
         </div>
         <div id="m-resumen" class="resumen"></div>
-        <h3>Estimaciones con ±1σ (barra gruesa) y ±2σ (línea fina)</h3>
+        <div id="m-principales">
+        <h3>Estimaciones principales</h3>
+        <p class="nota">Las barras indican ±1σ y ±2σ. El punto hueco indica que falta la dispersión de la regresión.</p>
         <div id="m-bosque" class="grafico-cont"></div>
         <div class="fila">
           <h3 class="en-linea">Regresión de</h3>
           <select id="m-reg-param" aria-label="Parámetro a graficar"></select>
         </div>
         <div id="m-reg" class="grafico-cont"></div>
-        <p class="nota pie">Línea continua: rango de datos de la regresión. Punteada: extrapolación. Banda: ±1σ de la regresión. Franja vertical: tu valor ±1σ.</p>
+        <p class="nota pie">La línea punteada indica extrapolación donde se conoce el rango de X. Sin ese rango se dibuja toda la curva continua. La banda representa ±1σ de la regresión y la franja vertical el error de entrada.</p>
+        </div>
         <div class="tabla"><table id="m-tabla"></table></div>
       </div>
         </div>
@@ -251,7 +263,7 @@
       <div class="dos-col">
           <div class="col-datos">
           <div class="rejilla-entradas">
-          <div class="campo-doble"><span>Desplazamiento por evento d (m)</span><input type="number" id="k-d" min="0" step="any" inputmode="decimal"><input type="number" id="k-d-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de d"></div>
+          <div class="campo-doble"><span id="k-etiqueta">Desplazamiento superficial d (m)</span><input type="number" aria-labelledby="k-etiqueta" id="k-d" min="0" step="any" inputmode="decimal"><input type="number" id="k-d-s" min="0" step="any" inputmode="decimal" placeholder="± 1σ" aria-label="Incertidumbre de d"></div>
           <label class="campo">Tipo de falla
             <select id="k-tipo"><option value="N">Normal</option><option value="R">Inversa</option><option value="SS">Rumbo</option><option value="ALL">Todas</option></select>
           </label>
@@ -264,6 +276,8 @@
           </label>
           <label class="campo">Valor b<input type="number" id="k-b" min="0" step="0.1" inputmode="decimal" value="1"></label>
           <div class="campo-doble iguales"><span>Rango de M (mín – máx)</span><input type="number" id="k-mmin" step="0.1" inputmode="decimal" value="5.5" aria-label="M mínima"><input type="number" id="k-mmax" step="0.1" inputmode="decimal" value="8.2" aria-label="M máxima"></div>
+          <p id="k-dominio" class="nota"></p>
+          <label class="check"><input type="checkbox" id="k-extrapolar"> Permitir extrapolación en todo el intervalo solicitado</label>
           <label class="campo">Probabilidad de ruptura en superficie
             <select id="k-rup"><option value="si">Incluir (Wells y Coppersmith, 1993)</option><option value="no">No incluir</option></select>
           </label>
@@ -394,7 +408,7 @@
 
       <div class="tarjeta">
         <h2>Intervalo de recurrencia desde eventos datados</h2>
-        <p class="nota">Una edad por línea, en años antes del presente (AP, referidos a 1950). Acepta un valor fijo (<code>1250</code>), una edad con error (<code>1250 ± 50</code>) o un rango calibrado 2σ (<code>1200-1350</code>). Si alguna edad tiene incertidumbre, el intervalo se calcula por Monte Carlo respetando el orden de los eventos.</p>
+        <p class="nota">Una edad por línea en años AP (0 = 1950, −50 = 2000). Usa punto decimal. Se aceptan <code>1250</code>, <code>1250 ± 50</code> y rangos 2σ como <code>1200-1350</code>. Si conoces el orden estratigráfico, elige el orden de la lista. Con edades solapadas, invertir dos eventos puede cambiar la recurrencia.</p>
         
         
         
@@ -405,6 +419,16 @@
         
       <div class="dos-col">
           <div class="col-datos">
+          <label class="campo">Orden de los eventos
+            <select id="e-orden">
+              <option value="centro">Inferido por edad central</option>
+              <option value="lista">Lista del más reciente al más antiguo</option>
+            </select>
+          </label>
+          <label class="campo">Año de referencia para edades y probabilidad
+            <input type="number" id="e-anio" min="1" step="1" inputmode="numeric" aria-describedby="e-ref">
+          </label>
+          <p class="nota" id="e-ref"></p>
           <label class="campo ancho">Edades (años AP)<textarea id="e-edades" rows="4" placeholder="1200-1350
 3400 ± 100
 5100 ± 150
@@ -416,7 +440,7 @@
         </div>
           <details class="desplegable" id="e-oxcal">
           <summary>Agregar un evento desde una curva de OxCal</summary>
-          <p class="nota">Pega dos columnas: año y probabilidad (por ejemplo, la exportación de datos de una distribución calibrada en OxCal). La curva se agrega como un evento más, así que no lo repitas en la lista.</p>
+          <p class="nota">Pega dos columnas numéricas (año y densidad) sin cabecera ni años repetidos. Se interpola linealmente entre puntos. La curva representa un evento adicional. No lo repitas en la lista.</p>
           <label class="campo ancho">Curva (año, probabilidad)<textarea id="e-curva" rows="4" placeholder="-1520  0.0001
 -1515  0.0004
 ..."></textarea></label>
@@ -425,7 +449,10 @@
               <select id="e-escala"><option value="dc">Calendario d.C. (a.C. negativos)</option><option value="ap">Años AP (1950)</option></select>
             </label>
           </div>
-          <p class="nota" id="e-curva-nota"></p>
+          <label class="campo" id="e-pos-campo" hidden>Posición de la curva (1 = evento más reciente)
+            <input type="number" id="e-pos" min="1" step="1" placeholder="Última si se deja vacío" inputmode="numeric">
+          </label>
+          <p class="nota" id="e-curva-nota" aria-live="polite"></p>
         </details>
           </div>
           <div class="col-res">
@@ -434,7 +461,7 @@
           <p>Escribe tus datos y aquí aparecen los resultados.</p>
           <button class="boton suave" type="button" data-ejemplo="eventos">Probar con un ejemplo</button>
         </div>
-          <div id="e-res" class="resumen"></div>
+          <div id="e-res" class="resumen" aria-live="polite"></div>
           <div id="e-graf" class="grafico-cont"></div>
           <div id="e-hist" class="grafico-cont"></div>
           <div class="tabla"><table id="e-tabla"></table></div>
@@ -463,9 +490,10 @@
           <label class="campo"><span id="p-te-etq">Años transcurridos te</span><input type="number" id="p-te" min="0" step="any" inputmode="decimal"></label>
           <label class="campo">Ventana Δt (años)<input type="number" id="p-dt" min="0" step="any" inputmode="decimal" value="50"></label>
         </div>
+          <p class="nota" id="p-origen" aria-live="polite"></p>
           <details class="desplegable" id="p-inc">
           <summary>Incertidumbre en μ, α y el último evento (Monte Carlo)</summary>
-          <p class="nota">Cada parámetro se muestrea de una normal (truncada en valores positivos). La media de las probabilidades simuladas es la probabilidad promediada sobre la incertidumbre; el intervalo muestra cuánto cambia según los parámetros.</p>
+          <p class="nota">En modo manual se usan normales positivas independientes. Con edades simuladas se conservan los pares de μ y tiempo transcurrido. La incertidumbre de α se modela por separado. La media de las probabilidades simuladas es la probabilidad promediada sobre la incertidumbre; el intervalo muestra cuánto cambia según los parámetros.</p>
           <div class="rejilla-entradas">
             <label class="campo">± 1σ de μ (años)<input type="number" id="p-mu-s" min="0" step="any" inputmode="decimal"></label>
             <label class="campo">± 1σ de α<input type="number" id="p-alfa-s" min="0" step="0.05" inputmode="decimal"></label>
@@ -495,13 +523,17 @@
     <section id="metodologia" class="panel texto" role="tabpanel">
       <div class="tarjeta">
         <h2>Metodología</h2>
-        <p>Esta sección resume las ecuaciones que usa la calculadora, de dónde salen los coeficientes y qué supuestos implican. Los coeficientes se transcribieron de las tablas de los artículos originales y se comprueban con pruebas automáticas (<code>tests/pruebas.js</code>).</p>
+        <p>Esta sección resume las ecuaciones que usa la calculadora, de dónde salen los coeficientes y qué supuestos implican. Las tablas distinguen los ajustes directos e inversos. Las pruebas de cálculo y dominio se encuentran en <code>tests/pruebas.js</code> y <code>tests/dominio.cjs</code>.</p>
 
         <h3>1. Magnitud a partir de las dimensiones de la ruptura</h3>
         <p><b>Wells y Coppersmith (1994).</b> Regresiones por mínimos cuadrados ordinarios de la magnitud sobre el logaritmo de cada parámetro, con sismos corticales someros de todo el mundo (se excluyeron los de zonas de subducción):</p>
         <p class="ecuacion">\[ M = a + b \log_{10} X, \qquad \sigma = \text{desviación estándar de los residuos en } M \]</p>
         <p>Como la regresión de \(M\) sobre \(\log X\) y la de \(\log X\) sobre \(M\) son distintas, la pestaña «Desde M» usa la segunda (filas log X = a + bM de las mismas tablas 2A y 2B) y no la inversa algebraica de la primera. Los autores advierten que las regresiones de desplazamiento para fallas inversas no son significativas al 95 %, y recomiendan las de todos los tipos cuando el mecanismo es incierto.</p>
         <div class="tabla"><table id="met-wc94"></table></div>
+        <details class="desplegable">
+          <summary>Coeficientes para estimar dimensiones y desplazamientos desde M</summary>
+          <div class="tabla"><table id="met-wc94-x"></table></div>
+        </details>
 
         <p><b>Thingbaijam, Mai y Goda (2017).</b> Regresión ortogonal general sobre modelos de ruptura de falla finita, con categorías inversa, normal, rumbo e interfase de subducción:</p>
         <p class="ecuacion">\[ \log_{10} X = a + b\, M_w \;\pm\; \sigma_{\log X} \]</p>
@@ -522,12 +554,13 @@
         <p><b>Desplazamiento en trinchera</b> (Biasi y Weldon, 2006). Un desplazamiento \(d\) medido en un punto es el promedio de la ruptura por un factor \(r = D/AD\) que depende de la posición. Con la regla de Bayes:</p>
         <p class="ecuacion">\[ P(M \mid d) \propto P(M)\; P_{\mathrm{sup}}(M) \int_0^\infty p(r)\; \mathcal{N}\!\left(\log d - \log r;\; a + bM,\; \sigma\right) dr \]</p>
         <p>donde \(\log AD = a + bM\) con dispersión \(\sigma\) es la regresión de Wells y Coppersmith (1994, tabla 2B) para el tipo de falla; para inversas se usa la de Moss et al. (2022) para rupturas completas, \(\log AD = -2.87 + 0.416M\) con la \(\sigma = 0.2\) que recomiendan, porque la de inversas de Wells y Coppersmith no es significativa, a la que se suma en cuadratura el error de medición de \(d\). \(P_{\mathrm{sup}}(M) = e^{f}/(1+e^{f})\), \(f = -12.51 + 2.053M\), es la probabilidad de que el sismo rompa la superficie (Wells y Coppersmith, 1993, citado por Youngs et al., 2003). Para \(p(r)\) hay tres opciones: (1) gamma con forma \(e^{-0.193 + 1.628\,x/L}\) y escala \(e^{0.009 - 0.476\,x/L}\), de 11 sismos normales (Youngs et al., 2003); (2) gamma con forma 2.542 y escala 0.393 para todas las posiciones, de 25 sismos inversos y oblicuo-inversos (Moss et al., 2022); (3) el perfil medio \(\sqrt{\sin(\pi x/L)}\) normalizado a promedio 1 (el modelo de deslizamiento usado en UCERF3; Field et al., 2014), que no incluye la rugosidad del perfil. Si la posición \(x/L\) no se conoce, se promedia sobre \(x/L\) uniforme. La previa \(P(M)\) es uniforme o de Gutenberg-Richter (\(\propto 10^{-bM}\)) en el rango indicado.</p>
-        <p>La integral se resuelve por cuadratura en \(\ln r\) y la posterior se evalúa cada 0.01 unidades de M. Los percentiles se comprobaron contra una simulación independiente de 6 millones de sismos (M de la previa, ruptura en superficie, AD de la regresión, \(r\) del modelo, y se conservan los que dan \(d\) dentro de ±0.02 en logaritmo): coinciden en ±0.01. Un solo punto restringe poco la magnitud: el resultado depende de la previa y de la M máxima, y Biasi y Weldon (2006) recomiendan combinar varios sitios. Las trincheras se suelen abrir donde el escarpe es más claro, lo que tiende a muestrear desplazamientos mayores que el promedio; el método no corrige ese sesgo.</p>
+        <p>En Moss, tabla 4.4, la regresión vertical de rupturas completas usa 29 eventos. En la distribución gamma de D/AD se interpreta 0,393391 como escala de acuerdo con la media de la ecuación 4.4 y la figura 4.2. La ecuación 4.1 usa otra convención para el segundo parámetro. El perfil de UCERF3 describe un promedio entre rupturas.</p>
+        <p>La integral gamma se calcula en ln r. Para M se usan celdas de igual ancho de hasta 0,01, con al menos diez puntos medios. La densidad es constante dentro de cada celda. Se calcula la fracción de masa posterior fuera de la calibración sobre el intervalo solicitado. Por defecto se vuelve a calcular la distribución en la intersección admisible. La opción de extrapolar conserva todo el intervalo. El aviso de borde indica sensibilidad a los límites de integración. Para inversas, d representa desplazamiento vertical y los extremos 4,7 y 8,02 se deducen del conjunto de Moss tras las exclusiones de la sección 4.2. Un solo punto restringe poco la magnitud: el resultado depende de la previa y de la M máxima, y Biasi y Weldon (2006) recomiendan combinar varios sitios. Las trincheras se suelen abrir donde el escarpe es más claro, lo que tiende a muestrear desplazamientos mayores que el promedio; el método no corrige ese sesgo.</p>
 
         <h3>2. Incertidumbre de la magnitud</h3>
         <p>Para una relación \(M = a + k\log_{10} X\) y una medición \(X \pm \sigma_X\), la incertidumbre de la entrada se propaga a primer orden y se combina con la dispersión de la regresión suponiendo independencia:</p>
         <p class="ecuacion">\[ \sigma_{M,\text{ent}} = |k|\,\frac{\sigma_X}{X \ln 10}, \qquad \sigma_M = \sqrt{\sigma_{\text{reg}}^2 + \sigma_{M,\text{ent}}^2} \]</p>
-        <p>Los intervalos se reportan como \(M \pm \sigma\) (68 %) y \(M \pm 2\sigma\) (≈95 %), suponiendo residuos normales en \(M\). Las estimaciones de distintos parámetros del mismo sismo no son independientes, por eso la calculadora no las promedia con pesos: muestra el rango, que expresa la incertidumbre epistémica entre relaciones.</p>
+        <p>La tabla distingue la incertidumbre combinada de la dispersión de regresión sola y del aporte de entrada solo. Con ambos términos y residuos normales, ±2σ cubre aproximadamente el 95 %. El aviso a partir del 30 % de error relativo es orientativo. En HB02 se usa la derivada de la rama central incluso al cruzar el umbral. Las estimaciones correlacionadas no se promedian. El rango principal omite extrapolaciones detectadas, ajustes no significativos y usos condicionados. La ausencia de límites publicados o confirmados impide descartar todas las extrapolaciones.</p>
 
         <h3>3. Momento sísmico</h3>
         <p class="ecuacion">\[ M_0 = \mu\, L\, W\, \bar D, \qquad M_w = \tfrac{2}{3}\left(\log_{10} M_0 - 9.1\right) \]</p>
@@ -548,7 +581,7 @@
         <p>Desde la tasa: \(T = D_e / v\), propagado por Monte Carlo. Desde \(n\) eventos datados \(t_1 &lt; \dots &lt; t_n\) (años AP):</p>
         <p class="ecuacion">\[ \hat\mu = \frac{t_n - t_1}{n - 1}, \quad s = \sqrt{\frac{\sum_i (\Delta t_i - \hat\mu)^2}{n - 2}}, \quad \mathrm{CoV} = \frac{s}{\hat\mu}, \quad \mathrm{EE}(\hat\mu) = \frac{s}{\sqrt{n-1}} \]</p>
         <p>El intervalo abierto desde el último evento no entra en el cálculo. Con pocos eventos, el CoV está mal restringido.</p>
-        <p><b>Edades con incertidumbre.</b> Cada edad puede ser un valor fijo, una normal \(t \pm \sigma\), un rango calibrado 2σ (uniforme entre los límites, o normal con \(\sigma\) igual a un cuarto del rango) o una curva de probabilidad exportada de OxCal (Bronk Ramsey, 2009), que se muestrea invirtiendo su función de distribución acumulada. En cada simulación se muestrea una edad por evento y solo se conservan los juegos en que el orden coincide con el estratigráfico, \(t_1 &lt; t_2 &lt; \dots &lt; t_n\); con edades que se traslapan, esto impone el orden como restricción, de forma parecida a una secuencia en OxCal. Con cada juego se calculan \(\hat\mu\), el CoV y \(t_e = t_1 + (\text{año actual} - 1950)\). Si no hay traslape, \(\sigma_{\hat\mu} = \sqrt{\sigma_1^2 + \sigma_n^2}/(n-1)\). Las muestras de \(t_e\) pasan tal cual a la probabilidad condicional.</p>
+        <p><b>Edades con incertidumbre.</b> AP = 1950 menos el año de calendario. Se usa la convención numérica de años negativos para a.C. Las normales se condicionan a fechas no posteriores al año de referencia. Los rangos 2σ se tratan como uniformes o normales con σ igual a un cuarto del ancho. Las curvas calibradas, por ejemplo de OxCal (Bronk Ramsey, 2009), se interpretan como densidades lineales por tramos. Se integra por trapecios y se invierte la masa en cada tramo. El orden inferido usa la media antes del condicionamiento, con empates según posición. El orden declarado conserva la secuencia indicada. Se muestrean edades independientes y se exige \(t_1 &lt; t_2 &lt; \dots &lt; t_n\). Esta restricción no reproduce un modelo cronológico bayesiano completo. Cada simulación aceptada conserva juntos \(\hat\mu\) y \(t_e=t_1+\text{año de referencia}-1950\).</p>
         <p><b>Balance de momento</b> (Brune, 1968; Wesnousky, 1986). La falla acumula momento a la tasa \(\dot M_0 = c\,\mu L W v\), donde \(c \in (0, 1]\) es el acoplamiento sísmico. Si todo ese momento se libera en sismos de magnitud \(M_{\mathrm{max}}\):</p>
         <p class="ecuacion">\[ T = \frac{M_0(M_{\mathrm{max}})}{c\,\mu L W v}, \qquad M_0 = 10^{1.5 M_w + 9.1}, \qquad \bar D = \frac{M_0}{\mu L W} \]</p>
         <p>\(\bar D\) es el desplazamiento promedio por evento que implica esa magnitud; sirve para contrastar con la trinchera. Las incertidumbres de \(M_{\mathrm{max}}\), \(L\), \(W\), \(v\) y \(\mu\) se propagan por Monte Carlo. Como \(T \propto 10^{1.5 M_w}\), un error de 0.1 en Mw cambia \(T\) en un factor de 1.41. El resultado es el intervalo mínimo de Mmax: si parte del momento se libera en sismos menores (distribución de Gutenberg-Richter) o de forma asísmica, la recurrencia real de Mmax es más larga.</p>
@@ -560,8 +593,8 @@
         <p class="ecuacion">\[ f(t) = \sqrt{\frac{\mu}{2\pi\alpha^2 t^3}}\, \exp\!\left[-\frac{(t-\mu)^2}{2\mu\alpha^2 t}\right] \]</p>
         <p class="ecuacion">\[ F(t) = \Phi(u_1) + e^{2/\alpha^2}\,\Phi(-u_2), \quad u_{1,2} = \frac{1}{\alpha}\left(\sqrt{t/\mu} \mp \sqrt{\mu/t}\right) \]</p>
         <p class="ecuacion">\[ P(t_e &lt; T \le t_e + \Delta t \mid T &gt; t_e) = \frac{F(t_e + \Delta t) - F(t_e)}{1 - F(t_e)} \]</p>
-        <p>Si el último evento se da como edad AP, \(t_e = \text{edad} + (\text{año actual} - 1950)\). El valor genérico \(\alpha = 0.5\) es el propuesto por Ellsworth et al. (1999) a partir de secuencias de sismos recurrentes. A diferencia del modelo lognormal, la tasa de riesgo BPT no cae a cero para \(t_e \gg \mu\), sino que tiende a \(1/(2\mu\alpha^2)\).</p>
-        <p><b>Incertidumbre de los parámetros.</b> Si \(\mu\), \(\alpha\) o \(t_e\) tienen incertidumbre, se muestrean (normales truncadas en valores positivos, o las muestras de una edad calibrada) y se calcula \(P_i\) para cada muestra. La media \(\bar P = \tfrac{1}{N}\sum_i P_i\) es la probabilidad marginal, que integra la incertidumbre de los parámetros; los percentiles de \(P_i\) muestran cuánto depende el resultado de ellos. La media de esta simulación se comprueba contra la integración numérica de \(P(\mu)\) sobre una normal (cuadratura de Simpson).</p>
+        <p>Para una edad AP se calcula \(t_e=\text{edad}+\text{año de referencia}-1950\). El valor genérico \(\alpha = 0.5\) es el propuesto por Ellsworth et al. (1999) a partir de secuencias de sismos recurrentes. A diferencia del modelo lognormal, la tasa de riesgo BPT no cae a cero para \(t_e \gg \mu\), sino que tiende a \(1/(2\mu\alpha^2)\).</p>
+        <p><b>Incertidumbre de los parámetros.</b> Si \(\mu\), \(\alpha\) o \(t_e\) tienen incertidumbre, se muestrean (normales positivas independientes en modo manual, o pares de μ y tiempo transcurrido de cada cronología aceptada con α independiente) y se calcula \(P_i\) para cada muestra. La media \(\bar P = \tfrac{1}{N}\sum_i P_i\) es la probabilidad marginal, que integra la incertidumbre de los parámetros; los percentiles de \(P_i\) muestran cuánto depende el resultado de ellos. La media de esta simulación se comprueba contra la integración numérica de \(P(\mu)\) sobre una normal (cuadratura de Simpson).</p>
         <p>\(\Phi\) se evalúa con la función complementaria de error (aproximación de Chebyshev de Press et al., 2007; error relativo menor a \(1.2\times10^{-7}\)). La función de distribución se comprueba contra la integración numérica de la densidad.</p>
 
         <h3>7. Supuestos y limitaciones</h3>
@@ -574,12 +607,12 @@
         </ul>
 
         <h3>8. Validación con casos publicados</h3>
-        <p>Además de las pruebas automáticas, repetí con la calculadora cálculos que aparecen en artículos publicados. Cada coeficiente se comparó uno por uno con la tabla original: Wells y Coppersmith (1994), tablas 2A y 2B; Thingbaijam et al. (2017), tablas 1 y 2; Leonard (2010), tabla 6; Hanks y Bakun (2002); Youngs et al. (2003), y Moss et al. (2022). Todos coinciden. Los de Thingbaijam et al. coinciden además con la implementación independiente de OpenQuake.</p>
+        <p>Los ejemplos permiten contrastar operaciones concretas. El cotejo de coeficientes con las tablas de WC94 y TMG17 y las ecuaciones de HB02 se complementa con el apéndice de Youngs y el capítulo 4 de Moss. El cotejo primario de Leonard sigue pendiente. La coincidencia numérica con un caso publicado no valida la extrapolación ni sustituye la caracterización local.</p>
         <div class="tabla"><table>
           <thead><tr><th>Caso</th><th>Entradas</th><th>Publicado</th><th>Calculadora</th></tr></thead>
           <tbody>
             <tr><td>Falla Pallatanga, Ecuador (Baize et al., 2020)</td><td>SRL = 150 km, rumbo, WC94</td><td>Mw 7,5+</td><td>7,60</td></tr>
-            <tr><td>Falla Pallatanga, deslizamiento por evento</td><td>AD = 2 y 8,6 m, rumbo, WC94</td><td>Mw 7,3 – 7,9</td><td>7,31 – 7,87</td></tr>
+            <tr><td>Falla Pallatanga, deslizamiento por evento</td><td>AD = 2 y 8,6 m, rumbo, WC94. Se supone que la medida representa la media superficial. 8,6 m excede el máximo observado de 8 m.</td><td>Mw 7,3 – 7,9</td><td>7,31 – 7,87</td></tr>
             <tr><td>Falla Pallatanga, Igualata</td><td>68 m en 33 ka y 78 m en 14 ka</td><td>2,1 – 5,6 mm/a</td><td>2,06 – 5,57 mm/a</td></tr>
             <tr><td>Landers 1992 (Wald y Heaton, 1994)</td><td>L = 65 km, W = 15 km, potencia 2,3–2,7 km³, μ = 30 GPa</td><td>M0 = 7–8 × 10<sup>19</sup> N·m, Mw 7,2</td><td>M0 = 6,9–8,1 × 10<sup>19</sup> N·m, Mw 7,16–7,21</td></tr>
             <tr><td>Parkfield (González et al., 2005)</td><td>BPT, μ = 24,62 años, α = 0,3759</td><td>Probabilidad anual a largo plazo ≈ 13 %; entre 8,5 y 10 % a los 25 años</td><td>13,4 % (asíntota); 9,9 % a los 25 años</td></tr>
