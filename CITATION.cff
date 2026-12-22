@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "Si usas esta herramienta, cítala con estos datos."
+type: software
+title: "Calculadora paleosísmica"
+authors:
+  - family-names: Conteron
+    given-names: Henry
+url: "https://henryconteron.github.io/calculadora-paleosismica/"
+repository-code: "https://github.com/henryconteron/calculadora-paleosismica"
+license: MIT
+abstract: "Calculadora paleosísmica: magnitud a partir de la ruptura, momento sísmico, tasa de deslizamiento con Monte Carlo, recurrencia y probabilidad condicional (Poisson y BPT), con relaciones empíricas publicadas."
+keywords:
+  - "paleosismología"
+  - "magnitud"
+  - "recurrencia"
+  - "fallas activas"
+  - "Ecuador"
