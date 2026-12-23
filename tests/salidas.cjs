@@ -38,6 +38,7 @@ const {chromium,webkit}=require(process.env.PW_CORE || "playwright-core");
     check("Plano de falla",/Thingbaijam/.test(await txt("m-tabla")) && !/Wells/.test(await txt("m-tabla")));
     await set({"m-tipo":"SS","m-origen":"superficie","m-AD":8.6,"m-RA":100,"m-RA-s":.5});
     check("Pallatanga excluida",/Extrapolación/.test(await txt("m-tabla")) && !/7.87/.test(await txt("m-resumen")));
+    await p.evaluate(()=>document.querySelector("[data-panel=magnitud]").click());
     await p.click("#m-copiar");
     const copia=await p.evaluate(()=>window.copia);
     check("Texto con avisos",/Extrapolación/.test(copia) && /Solo entrada/.test(copia) && /superfic/i.test(copia));
@@ -58,7 +59,7 @@ const {chromium,webkit}=require(process.env.PW_CORE || "playwright-core");
     check("Cambio bilineal",/537/.test(await txt("m-tabla")));
     await set({"m-RA-s":-1});
     check("Sin resultado afectado",!/Bakun/.test(await txt("m-tabla")) && /RA/.test(await txt("m-alerta")));
-    await p.click('[data-panel=campo]');
+    await p.click('[data-panel=trinchera]');
     const tr=async d=>{
       await set(d);
       await p.waitForTimeout(420);

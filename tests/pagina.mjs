@@ -51,7 +51,7 @@ ws.onmessage = ({ data }) => {
 const pedir = (method, params = {}, sessionId) => new Promise((ok, mal) => { espera.set(++numero, [ok, mal]); ws.send(JSON.stringify({ id: numero, method, params, sessionId })); });
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const fallos = []; let pestanas = 0;
+const fallos = []; let pestanas = 0, fichas = 0;
 async function revisar(nombre, ancho, alto, movil) {
   const { targetId } = await pedir("Target.createTarget", { url: "about:blank" });
   const { sessionId: s } = await pedir("Target.attachToTarget", { targetId, flatten: true });
@@ -81,6 +81,86 @@ async function revisar(nombre, ancho, alto, movil) {
     const x = await sobra();
     if (x > 1) fallos.push(`${nombre}: «${cual}» se sale ${x} px de la pantalla`);
   }
+  // Fichas: abrir cada una, mover el dato, llevarlo al modo completo y volver atrás.
+  const claves = await evaluar("Fichas.lista");
+  for (const k of claves) {
+    await evaluar("document.getElementById('v-inicio').click()"); await pausa(60);
+    await evaluar(`document.querySelector('[data-ficha=${k}]').click()`); await pausa(250);
+    if (await sobra() > 1) fallos.push(`${nombre}: la ficha «${k}» se sale de la pantalla`);
+    const r = await evaluar(`(async () => {
+      const v = document.getElementById('vista-ficha'), lee = () => v.querySelector('.f-valor')?.textContent || '';
+      const b = v.querySelector('input[type=range]'), pon = async (p) => { b.value = p; b.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((x) => setTimeout(x, 400)); };
+      await pon(300); const antes = lee(); await pon(700);
+      b.dispatchEvent(new Event('change', { bubbles: true }));
+      return { antes, despues: lee(), numero: v.querySelector('input[type=number]').value };
+    })()`);
+    if (!/\d/.test(r.antes) || !/\d/.test(r.despues) || r.antes === r.despues) fallos.push(`${nombre}: la ficha «${k}» no responde (${r.antes} → ${r.despues})`);
+    fichas++;
+  }
+  // El valor llega al campo de la sección completa y «atrás» devuelve a la ficha y al inicio.
+  const paso = await evaluar(`(async () => {
+    const e = (ms) => new Promise((x) => setTimeout(x, ms)), id = (x) => document.getElementById(x), vista = () => document.body.dataset.vista;
+    document.querySelectorAll('main input[id]').forEach((x) => Calculadora.borrar(x.id));
+    id('v-inicio').click(); document.querySelector('[data-ficha=marcador]').click(); await e(100);
+    const v = id('vista-ficha'), n = v.querySelectorAll('input[type=number]');
+    n[0].value = '30'; n[0].dispatchEvent(new Event('input', { bubbles: true })); n[1].value = '10'; n[1].dispatchEvent(new Event('input', { bubbles: true }));
+    const tasa = v.querySelector('.f-valor').textContent; v.querySelector('[data-sigue]').click(); await e(150);
+    const pasa = v.querySelector('input[type=number]').value; v.querySelector('[data-detalle]').click(); await e(400);
+    const s = [vista(), id('t-D-1').value, id('t-E-1').value, id('r-T-1').value, document.querySelector('.panel.activo').id];
+    history.back(); await e(300); s.push(vista(), Fichas.actual()); history.back(); await e(300); s.push(Fichas.actual()); history.back(); await e(300); s.push(vista());
+    return [tasa, pasa, ...s].join('|');
+  })()`);
+  if (paso !== "3 mm al año|3|detalle|30|10|3|recurrencia|ficha|recurrencia|marcador|inicio") fallos.push(nombre + ": recorrido de fichas distinto del esperado: " + paso);
+  // Informe: vacío sin datos, los números de ejemplo no entran, sale con un solo dato y con todos, y escapa lo que se escribe.
+  const inf = await evaluar(`(async () => {
+    const e = (ms) => new Promise((x) => setTimeout(x, ms)), id = (x) => document.getElementById(x), malas = [], bloques = () => [...document.querySelectorAll('.inf-bloque h4')].map((x) => x.textContent).join();
+    const quitar = () => { document.querySelectorAll('main input[id], main textarea[id]').forEach((x) => Calculadora.borrar(x.id)); };
+    const abre = async (k) => { id('v-inicio').click(); document.querySelector('[data-ficha=' + k + ']').click(); await e(30); return id('vista-ficha'); };
+    const pon = (v, i, x) => { const n = v.querySelectorAll('input[type=number]')[i]; n.value = x; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); };
+    quitar();
+    for (const k of Fichas.lista) { const v = await abre(k); if (v.querySelector('.f-ej').hidden) malas.push('ejemplo sin marcar en ' + k); v.querySelector('[data-sigue]').click(); await e(30); }
+    if (document.body.dataset.vista !== 'informe' || bloques() || !id('n-pdf').disabled) malas.push('entran números de ejemplo: ' + bloques());
+    let v = await abre('marcador'); pon(v, 0, '12'); Informe.abrir();
+    if (bloques() || !/falta la edad/.test(id('hoja').textContent)) malas.push('dato a medias: ' + id('hoja').textContent.slice(0, 80));
+    quitar(); v = await abre('escarpe'); pon(v, 0, '4'); v.querySelector('[data-sigue]').click(); await e(30);
+    if (Calculadora.num('t-D-1') !== 4.6 || Calculadora.dado('t-E-1')) malas.push('paso de escarpe a rasgo: ' + Calculadora.num('t-D-1'));
+    Informe.abrir(); if (bloques() !== 'Un escarpe' || !/4\\.62/.test(id('hoja').textContent) || !/supuesto/.test(id('hoja').textContent)) malas.push('informe de un dato: ' + bloques());
+    v = await abre('marcador'); pon(v, 0, '20'); v = await abre('escarpe'); v.querySelector('[data-sigue]').click(); await e(30);
+    if (Calculadora.num('t-D-1') !== 20) malas.push('la ficha anterior pisa un dato escrito');
+    id('vista-ficha').querySelector('[data-usar]').click(); if (Calculadora.num('t-D-1') !== 4.6) malas.push('no deja usar el valor de la ficha anterior');
+    quitar(); Calculadora.poner('f-falla', '<b id=malo>X'); Calculadora.poner('f-notas', '<img src=x>');
+    const todos = { ruptura: ['60'], trinchera: ['1.8'], escarpe: ['3', '60'], marcador: ['12', '8'], recurrencia: ['1.5', '2'], probabilidad: ['1300', '600'], magnitud: ['7'], plano: ['60', '15', '2'] };
+    for (const k in todos) { v = await abre(k); todos[k].forEach((x, i) => pon(v, i, x)); }
+    if (id('s-buz').value !== '60.0') malas.push('el buzamiento confirmado sigue como supuesto');
+    id('v-inicio').click(); if (document.querySelectorAll('.ficha.lista').length !== 8) malas.push('marcas del inicio');
+    Informe.abrir(); await e(100);
+    if (bloques().split(',').length !== 8) malas.push('informe completo: ' + bloques());
+    if (id('malo') || document.querySelector('#hoja img') || !Informe.titulo().includes('<b')) malas.push('texto sin escapar');
+    if (/NaN|undefined|null|Infinity/.test(id('hoja').textContent)) malas.push('valor vacío en el informe');
+    if (document.documentElement.scrollWidth > innerWidth + 1) malas.push('el informe se sale de la pantalla');
+    quitar(); return malas;
+  })()`);
+  inf.forEach((m) => fallos.push(nombre + ": " + m));
+  // El modo completo repite nombre, orden y color de las fichas, y «Menos detalle» vuelve a la misma.
+  const orden = await evaluar(`(async () => {
+    const e = (ms) => new Promise((x) => setTimeout(x, ms)), malas = [];
+    const pes = [...document.querySelectorAll('.pestanas button')], nombres = [...document.querySelectorAll('.ficha')].map((f) => [f.dataset.ficha, f.querySelector('.ficha-nombre').textContent, getComputedStyle(f).backgroundColor]);
+    const paneles = [...document.querySelectorAll('.panel')].map((x) => x.id).join();
+    if (paneles !== pes.map((b) => b.dataset.panel).join()) malas.push('secciones en otro orden: ' + paneles);
+    for (let i = 0; i < nombres.length; i++) {
+      const [k, n, c] = nombres[i], b = pes[i]; b.click(); await e(30);
+      const banda = document.querySelector('.panel.activo .banda'), caja = banda.getBoundingClientRect(), boton = banda.querySelector('button').getBoundingClientRect();
+      if (b.textContent.trim() !== n || banda.querySelector('.banda-nombre').textContent !== n) malas.push(n + ' ≠ ' + b.textContent.trim());
+      if (getComputedStyle(b).backgroundColor !== c || getComputedStyle(banda).backgroundColor !== c) malas.push('color de ' + n);
+      if (boton.right > caja.right || boton.left < caja.left) malas.push('botón fuera en ' + n);
+      banda.querySelector('button').click(); await e(30);
+      if (document.body.dataset.vista !== 'ficha' || Fichas.actual() !== k) malas.push('«Menos detalle» de ' + n);
+      document.querySelector('[data-detalle]').click(); await e(30);
+      if (document.querySelector('.panel.activo').id !== b.dataset.panel) malas.push('«Más detalle» de ' + n);
+    }
+    return malas;
+  })()`);
+  orden.forEach((m) => fallos.push(nombre + ": " + m));
   oyentes.splice(oyentes.indexOf(oir), 1);
   await pedir("Target.closeTarget", { targetId });
 }
@@ -92,5 +172,5 @@ ws.close(); proceso.kill(); servidor.close(); servidor.closeAllConnections();
 await new Promise((ok) => { if (proceso.exitCode !== null) ok(); else { proceso.on("exit", ok); setTimeout(ok, 3000).unref(); } });
 await rm(perfil, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
 [...new Set(fallos)].forEach((f) => console.log("FALLA " + f));
-console.log(fallos.length ? fallos.length + " fallos" : `Página OK: ${pestanas} pestañas revisadas en escritorio y celular`);
+console.log(fallos.length ? fallos.length + " fallos" : `Página OK: ${pestanas} pestañas y ${fichas} fichas revisadas en escritorio y celular`);
 process.exit(fallos.length ? 1 : 0);

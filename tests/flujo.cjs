@@ -23,7 +23,11 @@ const url = pathToFileURL(path.resolve(process.env.BASE_WEB || path.join(__dirna
       return p;
     };
     const p=await abrir(url,2026);
+    // La probabilidad tiene sección propia: «Usar» lleva allá y aquí se vuelve a la de edades,
+    // para que «oculto» signifique que el botón no se ofrece y no que la sección está cerrada.
+    const volver=()=>p.evaluate(()=>document.querySelector('[data-panel="recurrencia"]').click());
     const elegir=async(id,v)=>{
+      await volver();
       await p.evaluate(([id,v])=>{
         const e=document.getElementById(id);
         e.value=v;
@@ -32,8 +36,14 @@ const url = pathToFileURL(path.resolve(process.env.BASE_WEB || path.join(__dirna
       await p.waitForTimeout(580);
     };
     const pulsar=async id=>{
+      await volver();
       if(id==="e-usar") await p.locator("#e-usar").waitFor({state:"visible"});
       await p.evaluate(id=>document.getElementById(id).click(),id);
+      if(id==="e-usar"){
+        const donde=await p.evaluate(()=>document.querySelector(".panel.activo").id);
+        if(donde!=="probabilidad") errores.push("«Usar» no abre la probabilidad: "+donde);
+        await volver();
+      }
     };
     const estado=q=>q.evaluate(()=>["p-mu","p-mu-s","p-te","p-te-s","p-mc","p-res"].map(id=>{
       const e=document.getElementById(id);
@@ -65,12 +75,14 @@ const url = pathToFileURL(path.resolve(process.env.BASE_WEB || path.join(__dirna
     await antiguo.close();
     await p.reload();
     await p.waitForTimeout(850);
+    await volver();
     comprobar("Restaurar vínculo",JSON.stringify(await estado(p))===JSON.stringify(inicial));
     await elegir("e-edades","100\n1000");
     const cambio=await estado(p);
     comprobar("Invalidar al editar",!cambio[4]&&!cambio[5]);
     await p.reload();
     await p.waitForTimeout(850);
+    await volver();
     comprobar("Recargar tras editar",JSON.stringify(await estado(p))===JSON.stringify(cambio));
     await elegir("e-edades",serie);
     await pulsar("e-usar");
@@ -91,6 +103,7 @@ const url = pathToFileURL(path.resolve(process.env.BASE_WEB || path.join(__dirna
       await pulsar("e-usar");
       await p.reload();
       await p.waitForTimeout(800);
+    await volver();
       comprobar("Recarga inmediata",JSON.stringify(await estado(p))===JSON.stringify(inicial));
       await p.evaluate(()=>document.querySelector("#e-oxcal").open=true);
       comprobar("Ocultar posición inferida",await p.isHidden("#e-pos"));

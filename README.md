@@ -4,19 +4,31 @@ Página web para estimar la magnitud de paleosismos y parámetros de actividad d
 
 **Usar en línea:** https://henryconteron.github.io/calculadora-paleosismica/
 
-## Qué calcula
+La página abre con ocho fichas: eliges lo que mediste, mueves el dato y ves la respuesta. **Más detalle** pasa ese dato al modo completo, con todas las relaciones, incertidumbres, tablas e informe.
 
-| Pestaña | Qué hace |
+## Qué calcula el modo completo
+
+Las secciones siguen el orden, el nombre y el color de las fichas.
+
+| Sección | Qué hace |
 |---|---|
-| Magnitud | M a partir de longitud de ruptura superficial (SRL), longitud en el subsuelo (RLD), ancho (RW), área (RA), desplazamiento máximo (MD) y promedio (AD). Propaga la incertidumbre del dato medido junto con la de la regresión, muestra un gráfico de comparación entre relaciones y la curva de regresión con tu dato, y avisa cuando el dato sale del rango de la regresión. Exporta a CSV. |
-| Desde M | Longitud, ancho, área y desplazamientos esperados para una magnitud dada, con rango ±1σ. |
-| Momento | M0 = μ·L·W·D y Mw con propagación de incertidumbre; ancho de ruptura desde profundidades y buzamiento; conversión Mw → M0. |
-| Escarpe y trinchera | Separación vertical desde un perfil topográfico pegado como texto, con ajuste de las superficies y la cara, y desplazamiento neto corregido por la pendiente del terreno y el buzamiento (Monte Carlo). Magnitud desde un desplazamiento medido en trinchera, con probabilidad bayesiana (Biasi y Weldon, 2006). |
-| Tasa | Tasa de deslizamiento por Monte Carlo (distribuciones normal, uniforme o fija para desplazamiento, edad y buzamiento), con mediana, intervalos de 68 % y 95 % e histograma. Convierte separación vertical a desplazamiento neto. |
-| Recurrencia | Intervalo = desplazamiento por evento / tasa (Monte Carlo), intervalo de Mmax por balance de momento (Monte Carlo), o intervalo medio a partir de edades de eventos: valores fijos, edades con error, rangos calibrados 2σ o curvas de OxCal, con Monte Carlo que respeta el orden indicado o inferido (μ, CoV y años desde el último evento). Probabilidad condicional de un evento en los próximos Δt años con el modelo BPT y comparación con Poisson, con gráficos, sensibilidad a la aperiodicidad α y Monte Carlo sobre la incertidumbre de μ, α y la edad del último evento. |
-| Metodología | Ecuaciones, supuestos, tablas de coeficientes y referencias completas. |
+| Una ruptura | M a partir de longitud de ruptura superficial (SRL), longitud en el subsuelo (RLD), ancho (RW), área (RA), desplazamiento máximo (MD) y promedio (AD). Propaga la incertidumbre del dato medido junto con la de la regresión, muestra un gráfico de comparación entre relaciones y la curva de regresión con tu dato, y avisa cuando el dato sale del rango de la regresión. Exporta a CSV. |
+| Un desplazamiento | Magnitud desde un desplazamiento medido en trinchera, con probabilidad bayesiana (Biasi y Weldon, 2006). |
+| Un escarpe | Separación vertical desde un perfil topográfico pegado como texto, con ajuste de las superficies y la cara, y desplazamiento neto corregido por la pendiente del terreno y el buzamiento (Monte Carlo). |
+| Un rasgo desplazado | Tasa de deslizamiento por Monte Carlo (distribuciones normal, uniforme o fija para desplazamiento, edad y buzamiento), con mediana, intervalos de 68 % y 95 % e histograma. Convierte separación vertical a desplazamiento neto. |
+| Una tasa | Intervalo = desplazamiento por evento / tasa (Monte Carlo), intervalo de Mmax por balance de momento (Monte Carlo), o intervalo medio a partir de edades de eventos: valores fijos, edades con error, rangos calibrados 2σ o curvas de OxCal, con Monte Carlo que respeta el orden indicado o inferido (μ, CoV y años desde el último evento). |
+| El último sismo | Probabilidad condicional de un evento en los próximos Δt años con el modelo BPT y comparación con Poisson, con gráficos, sensibilidad a la aperiodicidad α y Monte Carlo sobre la incertidumbre de μ, α y la edad del último evento. |
+| Una magnitud | Longitud, ancho, área y desplazamientos esperados para una magnitud dada, con rango ±1σ. |
+| Un plano de falla | M0 = μ·L·W·D y Mw con propagación de incertidumbre; ancho de ruptura desde profundidades y buzamiento; conversión Mw → M0. |
+| Cómo se calcula | Ecuaciones, supuestos, tablas de coeficientes y referencias completas. |
 
-Los datos que escribes se guardan en tu navegador y se recuperan al volver. **Copiar enlace con los datos** genera una dirección que abre la calculadora con los mismos valores, e **Informe en PDF** imprime solo las pestañas con datos, con la fecha, ese enlace y las referencias (en el diálogo de impresión, «Guardar como PDF»).
+Los datos que escribes se guardan en tu navegador y se recuperan al volver. **Copiar enlace con los datos** genera una dirección que abre la calculadora con los mismos valores, e **Informe** abre el informe de tu falla.
+
+## Informe de una falla
+
+Al inicio puedes poner el nombre de la falla, la sección, el lugar, quién midió, la fecha y tus notas. Luego recorres las fichas con lo que tengas. El informe reúne lo medido, los resultados con su rango y su fuente, si las magnitudes son compatibles entre sí, lo que se supuso, lo que quedó a medias y solo las referencias usadas. Sale igual con un dato que con todos.
+
+Los números de ejemplo de las fichas no entran al informe: solo lo que tú escribes. Se guarda en PDF desde el diálogo de impresión, con los gráficos y tablas del modo completo si lo marcas, o se copia como texto. El enlace que genera incluye el nombre de la falla, el autor y las notas.
 
 ## Relaciones y métodos
 
@@ -46,7 +58,7 @@ Las referencias bibliográficas están en Metodología.
 
 ## Cómo interpretar las estimaciones
 
-Para AD selecciona el origen del dato. WC94 usa el promedio superficial. TMG17 usa el promedio sobre el plano de falla. Si la medición es puntual, usa Escarpe y trinchera. Una sesión antigua sin origen de AD requiere elegirlo. El resumen y los gráficos principales excluyen extrapolaciones detectadas, relaciones no significativas y usos condicionados. La tabla, el texto y el CSV conservan los motivos.
+Para AD selecciona el origen del dato. WC94 usa el promedio superficial. TMG17 usa el promedio sobre el plano de falla. Si la medición es puntual, usa «Un desplazamiento». Una sesión antigua sin origen de AD requiere elegirlo. El resumen y los gráficos principales excluyen extrapolaciones detectadas, relaciones no significativas y usos condicionados. La tabla, el texto y el CSV conservan los motivos.
 
 La σ combinada requiere la dispersión de la regresión y una σ de entrada declarada. Una casilla vacía indica que falta ese dato. Escribir 0 indica una medida tratada como fija. Si solo se conoce el error de entrada, se presenta por separado y no se dibuja una barra de dispersión total. El aviso de error relativo del 30 % es orientativo. En HB02 la aproximación lineal usa la rama del valor central y avisa si ±1σ cruza 537 km².
 
@@ -72,7 +84,11 @@ css/estilo.css      estilos (modo claro y oscuro)
 js/calc.js          coeficientes y cálculos (funciones puras)
 js/graficos.js      gráficos SVG sin dependencias
 js/app.js           lógica de la interfaz
+js/fichas.js        las ocho fichas: dibujo, deslizadores y resultado
+js/informe.js       datos de la falla e informe final
+js/inicio.js        pantalla de inicio, rutas y botón «atrás»
 vendor/katex/       KaTeX 0.19.1 para las ecuaciones (licencia MIT)
+vendor/letras/      letras Fredoka y Nunito Sans (licencia OFL 1.1)
 tests/pruebas.js    pruebas de los cálculos
 tests/*.cjs         cronología, dominio y flujos de navegador
 ```
@@ -95,7 +111,7 @@ La tercera batería contrasta selección de relaciones, incertidumbre, malla, ma
 
 ## Validación con casos publicados
 
-La calculadora reproduce cálculos de artículos publicados: magnitudes y tasas de la falla Pallatanga en Ecuador (Baize et al., 2020), el momento sísmico de Landers 1992 (Wald y Heaton, 1994) y probabilidades BPT de Parkfield (González et al., 2005) y de la sección Mojave de San Andreas (Neely et al., 2023). El ejemplo de Pallatanga supone que el desplazamiento por evento representa AD. Los 8,6 m exceden los 8 m observados en el ajuste de rumbo. La comparación ilustra una extrapolación. La tabla completa está en la pestaña Metodología.
+La calculadora reproduce cálculos de artículos publicados: magnitudes y tasas de la falla Pallatanga en Ecuador (Baize et al., 2020), el momento sísmico de Landers 1992 (Wald y Heaton, 1994) y probabilidades BPT de Parkfield (González et al., 2005) y de la sección Mojave de San Andreas (Neely et al., 2023). El ejemplo de Pallatanga supone que el desplazamiento por evento representa AD. Los 8,6 m exceden los 8 m observados en el ajuste de rumbo. La comparación ilustra una extrapolación. La tabla completa está en «Cómo se calcula».
 
 ## Uso local
 
@@ -107,4 +123,4 @@ MIT. Ver [LICENSE](LICENSE).
 
 ## Citar y cambios
 
-Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre todas las pestañas (necesita Node 22, sin instalar nada más).
+Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre todas las secciones (necesita Node 22, sin instalar nada más).
