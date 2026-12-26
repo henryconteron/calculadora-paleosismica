@@ -2,6 +2,10 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## 2026-12-25
+
+- Al actualizarse, el navegador ya no puede mezclar archivos de dos versiones. Ningún cálculo cambia.
+
 ## 2026-12-23
 
 - Entrada nueva por fichas: eliges lo que mediste, respondes una pregunta y la respuesta queda a la vista mientras mueves el dato. Funciona igual en celular y computadora, y el botón «atrás» vuelve a la ficha anterior.

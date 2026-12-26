@@ -101,11 +101,14 @@ Con Node.js instalado:
 node tests/pruebas.js
 node tests/cronologia.cjs
 node tests/dominio.cjs
+node tests/version.cjs
 ```
 
 La primera batería contiene 193 comprobaciones: cada ecuación contra su cálculo directo, sismos conocidos (Landers 1992, Hector Mine 1999, Tohoku 2011), la CDF de BPT contra integración numérica, la probabilidad Monte Carlo contra cuadratura de Simpson, el balance de momento contra el cálculo a mano, perfiles de escarpe sintéticos con desplazamiento conocido, la magnitud desde trinchera contra una simulación independiente, las edades con incertidumbre contra sus fórmulas analíticas (incluido el orden impuesto a edades traslapadas), y la media y desviación de las simulaciones Monte Carlo.
 
 La segunda batería verifica el orden, las fechas, la lectura de datos, las densidades y el cálculo conjunto. La prueba de interfaz `node tests/flujo.cjs` requiere Playwright Core y Chromium disponibles en el entorno de desarrollo. Para WebKit usa `node tests/flujo.cjs --webkit`. Se puede indicar la ruta del paquete en `PW_CORE` y el ejecutable de WebKit en `WEBKIT_BIN`. Ninguna de estas herramientas se carga en la aplicación.
+
+`node tests/version.cjs` comprueba que `index.html` pide los archivos con la huella de su contenido, para que el navegador no mezcle dos versiones. Después de cambiar un `.js` o el `.css` se actualiza con `node tests/version.cjs --poner`.
 
 La tercera batería contrasta selección de relaciones, incertidumbre, malla, masa posterior y límites. La prueba `node tests/salidas.cjs` comprueba en modo sin conexión las salidas de magnitud y trinchera. Admite también `--webkit` y las mismas variables de desarrollo que la prueba de flujo.
 
