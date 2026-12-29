@@ -235,6 +235,7 @@
     if (x == null || !isFinite(x)) return "—";
     return x === 0 ? "0" : String(Number(x.toPrecision(3)));
   }
+  var ESCENARIO = "https://henryconteron.github.io/escenario-sismico/";
   function calcMagnitud() {
     var tipo = $("m-tipo").value, scr = $("m-scr").checked;
     var usar = {};
@@ -274,7 +275,9 @@
       "<div class='cifra'><span>Magnitud de momento</span><b>" + rango + "</b></div>" +
       "<div class='cifra'><span>Estimaciones principales</span><b>" + ms.length + "</b></div></div>" +
       (res.length > ms.length ? "<p class='aviso'>" + (res.length - ms.length) + " solo para consulta. Revisa el motivo en la tabla.</p>" : "") +
-      "<p class='nota'>El rango muestra diferencias entre relaciones. No se promedian estimaciones correlacionadas.</p>";
+      "<p class='nota'>El rango muestra diferencias entre relaciones. No se promedian estimaciones correlacionadas.</p>" +
+      (ms.length && lo >= 4 && hi <= 9.5 ? "<div class='acciones'><a class='boton suave' id='m-escenario' target='_blank' rel='noopener' href='" + ESCENARIO + "?mw=" + ((lo + hi) / 2).toFixed(1) + "'>Ver la sacudida de un sismo de " + f((lo + hi) / 2, 1) + "</a></div>" +
+        "<p class='nota'>Abre el escenario sísmico con el centro de ese rango. Allí eliges la falla y el lugar.</p>" : "");
     G.bosque($("m-bosque"), principales.map(function (r) {
       return { etiqueta: REF_CORTA[r.ref] + " · " + r.param + " (" + r.tipo + ")", M: r.M, sigma: r.sigmaVisible, clase: "s-" + r.ref, sinSigma: r.sigmaReg === null };
     }));
@@ -761,6 +764,9 @@
   function leerEdades(txt, modo) {
     var ev = [], malas = [];
     txt.split(/[\n;]+/).forEach(function (linea) {
+      // «0,8 ka» no se confunde con dos eventos.
+      var enKa = /ka\b/i.test(linea) && P.leerEdad(linea, modo);
+      if (enKa) { ev.push(enKa); return; }
       // Una coma sin espacio puede ser decimal o separar dos eventos.
       if (/\d,\d/.test(linea)) {
         malas.push(linea.trim() + " (usa punto decimal o separa eventos con coma y espacio)");

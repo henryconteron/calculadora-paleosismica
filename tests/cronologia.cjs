@@ -73,9 +73,11 @@ test("Tiempo cero y escenario manual",()=>{
   cerca(q.bpt.media,P.probabilidadBPT(100,.5,0,30),1e-10);
 });
 test("miles, radiocarbono sin calibrar y «cal BP»", () => {
-  for (const t of ["1.200", "1.200 ± 50", "1.200-1.350", "12.500", "1650 ± 30 BP", "1250 BP", "AD 1797"]) assert.equal(P.leerEdad(t), null, t);
+  for (const t of ["1.200", "1.200 ± 50", "1.200-1.350", "12.500", "1650 ± 30 BP", "1250 BP", "0 d.C.", "1.797 d.C."]) assert.equal(P.leerEdad(t), null, t);
   assert.deepEqual(P.leerEdad("1200-1350 cal BP"), { tipo: "uniforme", min: 1200, max: 1350 });
   assert.deepEqual(P.leerEdad("1250 cal. AP"), { tipo: "fijo", valor: 1250 });
+  for (const [t, v] of [["1797 d.C.", 153], ["AD 1797", 153], ["2016 d.C.", -66], ["1 a.C.", 1950], ["500 BCE", 2449], ["0.8 ka", 800], ["1.2 cal ka BP", 1200]]) assert.deepEqual(P.leerEdad(t), { tipo: "fijo", valor: v }, t);
+  assert.deepEqual(P.leerEdad("100 a.C. - 50 d.C."), { tipo: "uniforme", min: 1900, max: 2049 });
   assert.deepEqual(P.leerEdad("12.5"), { tipo: "fijo", valor: 12.5 });
   assert.deepEqual(P.leerEdad("\u221250"), { tipo: "fijo", valor: -50 });
 });

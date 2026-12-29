@@ -24,5 +24,6 @@ jobs:
           node tests/cronologia.cjs
           node tests/dominio.cjs
           node tests/version.cjs
+          node tests/sinconexion.cjs
       - name: Página completa en Chrome
         run: node tests/pagina.mjs

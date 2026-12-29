@@ -1,5 +1,7 @@
 # Calculadora paleosísmica
 
+Español · [English](README.en.md)
+
 Página web para estimar la magnitud de paleosismos y parámetros de actividad de fallas a partir de datos de campo y de trinchera. Funciona en el navegador (también en el celular), sin instalar nada y sin servidor.
 
 **Usar en línea:** https://henryconteron.github.io/calculadora-paleosismica/
@@ -68,7 +70,7 @@ Para uso desde JavaScript, `magnitudes` requiere `origenAD` con valor `superfici
 
 ## Cronología y probabilidad
 
-Escribe las edades en años AP, donde 0 corresponde a 1950 y −50 a 2000. Usa el signo menos del teclado y punto decimal. Se admite una edad por línea, por ejemplo `-50`, `1250 ± 50` o `1200-1350`. Para listas antiguas, separa con coma y espacio. Revisa el año de referencia antes de guardar. Una fecha fija, un límite uniforme o un punto de curva posterior al año elegido impide el cálculo. Las normales se condicionan a fechas no futuras y requieren una media admisible.
+Escribe las edades en años AP, donde 0 corresponde a 1950 y −50 a 2000. Usa el signo menos del teclado y punto decimal. Se admite una edad por línea, por ejemplo `-50`, `1250 ± 50`, `1200-1350`, `1797 d.C.`, `300 a.C.` o `0.8 ka`; los años de calendario y los miles de años se convierten a años AP. Para listas antiguas, separa con coma y espacio. Revisa el año de referencia antes de guardar. Una fecha fija, un límite uniforme o un punto de curva posterior al año elegido impide el cálculo. Las normales se condicionan a fechas no futuras y requieren una media admisible.
 
 Si conoces la secuencia, selecciona el orden de la lista del más reciente al más antiguo. Para insertar una curva, indica su posición empezando en 1. Dejarla vacía sitúa el evento al final. Si eliges el orden inferido, comprueba la secuencia por edades centrales en la tabla. Se exige que los intervalos sean positivos. El cálculo requiere completar 20 000 simulaciones en un máximo de 4 millones de intentos.
 
@@ -102,6 +104,7 @@ node tests/pruebas.js
 node tests/cronologia.cjs
 node tests/dominio.cjs
 node tests/version.cjs
+node tests/sinconexion.cjs
 ```
 
 La primera batería contiene 210 comprobaciones: cada ecuación contra su cálculo directo, sismos conocidos (Landers 1992, Hector Mine 1999, Tohoku 2011), la CDF de BPT contra integración numérica, la probabilidad Monte Carlo contra cuadratura de Simpson, el balance de momento contra el cálculo a mano, perfiles de escarpe sintéticos con desplazamiento conocido, la magnitud desde trinchera contra una simulación independiente, las edades con incertidumbre contra sus fórmulas analíticas (incluido el orden impuesto a edades traslapadas), y la media y desviación de las simulaciones Monte Carlo.
@@ -124,6 +127,14 @@ Descarga el repositorio y abre `index.html` en el navegador.
 
 MIT. Ver [LICENSE](LICENSE).
 
+## Sin conexión
+
+Abre [la página](https://henryconteron.github.io/calculadora-paleosismica/) una vez con internet. Después abre también sin conexión, y el navegador ofrece instalarla («Agregar a pantalla de inicio» en el celular). Todos los cálculos se hacen en el equipo.
+
+`sw.js` guarda la copia. La lista de archivos y la versión las escribe `node tests/version.cjs --poner`: córrelo después de cambiar cualquier archivo de la página. `node tests/sinconexion.cjs` comprueba que la copia está completa, que no mezcla versiones y que no toca las de otras páginas del mismo dominio.
+
 ## Citar y cambios
 
 Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre todas las secciones (necesita Node 22, sin instalar nada más).
+
+Para avisar de un error o proponer un cambio, mira [CONTRIBUTING.md](CONTRIBUTING.md).

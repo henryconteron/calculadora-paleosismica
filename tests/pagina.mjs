@@ -132,6 +132,7 @@ async function revisar(nombre, ancho, alto, movil) {
     const todos = { ruptura: ['60'], trinchera: ['1.8'], escarpe: ['3', '60'], marcador: ['12', '8'], recurrencia: ['1.5', '2'], probabilidad: ['1300', '600'], magnitud: ['7'], plano: ['60', '15', '2'] };
     for (const k in todos) { v = await abre(k); todos[k].forEach((x, i) => pon(v, i, x)); }
     if (id('s-buz').value !== '60.0') malas.push('el buzamiento confirmado sigue como supuesto');
+    const sac = (id('m-escenario') || { href: '' }).href.split('escenario-sismico/?mw='); if (!(+sac[1] > 6 && +sac[1] < 8)) malas.push('enlace al escenario: ' + sac);
     id('v-inicio').click(); if (document.querySelectorAll('.ficha.lista').length !== 8) malas.push('marcas del inicio');
     Informe.abrir(); await e(100);
     if (bloques().split(',').length !== 8) malas.push('informe completo: ' + bloques());

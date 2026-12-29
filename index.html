@@ -4,10 +4,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Calculadora paleosísmica: magnitud a partir de la ruptura, momento sísmico, tasa de deslizamiento con Monte Carlo, recurrencia y probabilidad condicional (Poisson y BPT), con relaciones empíricas publicadas.">
   <title>Calculadora paleosísmica</title>
+  <meta name="theme-color" content="#ffffff">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="img/icono-lleno-512.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23ff9f6b'/%3E%3Cpath d='M3 19 10 15l4 3 6-7 4 3 5-5' fill='none' stroke='%231c1a3a' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="preload" href="vendor/letras/fredoka.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/estilo.css?v=08a6268b">
+  <link rel="stylesheet" href="css/estilo.css?v=c1f80a34">
 </head>
 <body data-vista="inicio">
   <header class="cabecera">
@@ -388,6 +391,7 @@
 3400 ± 100
 5100 ± 150
 7800 ± 200"></textarea></label>
+          <p class="nota">También valen años de calendario (<code>1797 d.C.</code>, <code>300 a.C.</code>) y miles de años (<code>0.8 ka</code>).</p>
           <div class="rejilla-entradas">
           <label class="campo">Rangos 2σ como
             <select id="e-rango"><option value="uniforme">Uniforme entre los límites</option><option value="normal">Normal (centro, σ = rango/4)</option></select>
@@ -680,13 +684,14 @@
 
   <script src="vendor/katex/katex.min.js" defer=""></script>
   <script src="vendor/katex/auto-render.min.js" defer=""></script>
-  <script src="js/calc.js?v=08a6268b" defer=""></script>
-  <script src="js/graficos.js?v=08a6268b" defer=""></script>
-  <script src="js/bloque.js?v=08a6268b" defer=""></script>
-  <script src="js/app.js?v=08a6268b" defer=""></script>
-  <script src="js/fichas.js?v=08a6268b" defer=""></script>
-  <script src="js/informe.js?v=08a6268b" defer=""></script>
-  <script src="js/inicio.js?v=08a6268b" defer=""></script>
+  <script src="js/calc.js?v=c1f80a34" defer=""></script>
+  <script src="js/graficos.js?v=c1f80a34" defer=""></script>
+  <script src="js/bloque.js?v=c1f80a34" defer=""></script>
+  <script src="js/app.js?v=c1f80a34" defer=""></script>
+  <script src="js/fichas.js?v=c1f80a34" defer=""></script>
+  <script src="js/informe.js?v=c1f80a34" defer=""></script>
+  <script src="js/inicio.js?v=c1f80a34" defer=""></script>
+  <script src="js/sinconexion.js?v=c1f80a34"></script>
 
 
 </body></html>
