@@ -39,6 +39,11 @@
       completa: "Leonard, M. (2010). Earthquake fault scaling: Self-consistent relating of rupture length, width, average displacement, and moment release. Bulletin of the Seismological Society of America, 100(5A), 1971–1988.",
       doi: "https://doi.org/10.1785/0120090189"
     },
+    L12: {
+      corta: "Leonard (2012)",
+      completa: "Leonard, M. (2012). Erratum to Earthquake fault scaling: Self-consistent relating of rupture length, width, average displacement, and moment release. Bulletin of the Seismological Society of America, 102(6), 2797.",
+      doi: "https://doi.org/10.1785/0120120249"
+    },
     L14: {
       corta: "Leonard (2014)",
       completa: "Leonard, M. (2014). Self-consistent earthquake fault-scaling relations: Update and extension to stable continental strike-slip faults. Bulletin of the Seismological Society of America, 104(6), 2953–2965."
@@ -227,7 +232,10 @@
   var L10 = {
     RA:  { DS: { a: 1.0, b: 4.00 }, SS: { a: 1.0, b: 3.99 }, SCR: { a: 1.0, b: 4.19 } },
     RLD: { DS: { a: 1.67, b: 4.24 }, SS: { a: 1.67, b: 4.17 }, SCR: { a: 1.67, b: 4.32 } },
-    SRL: { DS: { a: 1.52, b: 4.40 }, SS: { a: 1.52, b: 4.33 }, SCR: { a: 1.67, b: 4.32 } }
+    // En SRL la tabla 6 no coincide con el resto del artículo. El texto (Mw = 1.67·log L + 4.24 = 1.52·log SRL + 4.66 en DS;
+    // 4.17 y 4.58 en SS), la relación log SRL = 1.1·log RLD − 0.275 y la tabla 5 (log M0 = 2.27·log SRL + 9.25 y + 9.15, SRL en m)
+    // dan la constante bTexto. La errata de 2012 no lo menciona. Se conserva la tabla y se avisa.
+    SRL: { DS: { a: 1.52, b: 4.40, bTexto: 4.66 }, SS: { a: 1.52, b: 4.33, bTexto: 4.58 }, SCR: { a: 1.67, b: 4.32 } }
   };
 
   // ===========================================================================
@@ -317,6 +325,17 @@
     if (corta) {
       avisos.push("Para fallas según buzamiento, la fuente aplica la relación con la longitud a rupturas de más de 5 km.");
     }
+    if (clase === "DS" && param !== "RA" && valor > 500) {
+      corta = true;
+      avisos.push("Para fallas según buzamiento, la fuente aplica la relación con la longitud hasta 500 km.");
+    }
+    if (clase === "SCR" && param !== "RA" && valor <= 2.5) {
+      corta = true;
+      avisos.push("Para SCR, la fuente aplica la relación con la longitud a rupturas de más de 2.5 km.");
+    }
+    if (c.bTexto) {
+      avisos.push("La tabla 6 da la constante " + c.b.toFixed(2) + ", pero el texto y la tabla 5 del mismo artículo dan " + c.bTexto.toFixed(2) + ". Con esa constante, Mw = " + (c.a * log10(valor) + c.bTexto).toFixed(2) + ". No entra en el resumen.");
+    }
     if (clase === "SCR" && param === "SRL") avisos.push("Para SCR la fuente supone SRL ≈ RLD porque los sismos son someros, y no prefiere esta relación.");
     if (clase === "SCR" && tipo === "SS") avisos.push("Las relaciones SCR de Leonard (2010) salen de sismos de falla según buzamiento; Leonard (2014) señala que no hay datos de rumbo en SCR.");
     return clasificar({
@@ -326,7 +345,7 @@
       ecuacion: "Mw = " + c.a.toFixed(2) + "·log " + param + " + " + c.b.toFixed(2),
       avisos: avisos
     }, valor, sValor, corta || fueraDeRango(rango, valor),
-      clase === "SCR" && (tipo === "SS" || param === "SRL"));
+      !!c.bTexto || clase === "SCR" && (tipo === "SS" || param === "SRL"));
   }
 
   function magnitudHB02(area, sArea) {

@@ -4,6 +4,9 @@ Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anter
 
 ## Sin publicar
 
+- **Leonard (2010) con la longitud de ruptura en superficie ya no entra en el resumen de magnitud (fallas inversas, normales y de rumbo).** La tabla 6 del artículo da una constante 0,25 menor que su propio texto y su tabla 5. La fila sigue en la tabla, con las dos magnitudes. Las demás relaciones no cambian.
+- Leonard (2010) avisa también para longitudes de más de 500 km (inversas y normales) y de menos de 2,5 km (SCR), según su tabla 5.
+- Los coeficientes de Wells y Coppersmith (1994) y de Thingbaijam et al. (2017) para área y longitud se compararon con los de OpenQuake: son iguales.
 - Tocar un enlace con la calculadora ya abierta ahora lo aplica. Antes no pasaba nada.
 
 ## 2026-12-29

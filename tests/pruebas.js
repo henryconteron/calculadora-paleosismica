@@ -323,6 +323,22 @@ assert.strictEqual(P.leerEdad("abc"), null); ok++;
   // Leonard (2010), tabla 6
   const L = { RA: { DS: [1.0, 4.00], SS: [1.0, 3.99], SCR: [1.0, 4.19] }, RLD: { DS: [1.67, 4.24], SS: [1.67, 4.17], SCR: [1.67, 4.32] }, SRL: { DS: [1.52, 4.40], SS: [1.52, 4.33], SCR: [1.67, 4.32] } };
   for (const p in L) for (const c in L[p]) { assert.deepStrictEqual([P.L10[p][c].a, P.L10[p][c].b], L[p][c]); ok++; }
+  // Leonard (2010): la tabla 6 y el resto del artículo no coinciden en SRL. Con log SRL = 1.1·log RLD − 0.275 y la relación
+  // en RLD sale la constante del texto; con la tabla 5 (log M0 = 2.27·log SRL + b, SRL en m, Mw = (log M0 − 9.05)/1.5), también.
+  for (const [c, m0] of [["DS", 9.25], ["SS", 9.15]]) {
+    const k = P.L10.SRL[c], rld = P.L10.RLD[c];
+    cerca(rld.a * 0.275 / 1.1 + rld.b, k.bTexto, 0.01, "L10 SRL " + c + " desde RLD");
+    cerca((2.27 * 3 + m0 - 9.05) / 1.5, k.bTexto, 0.03, "L10 SRL " + c + " desde M0");
+    assert.ok(k.bTexto - k.b > 0.2); ok++;
+    const m = P.magnitudL10("SRL", c, 30, 0, c === "SS" ? "SS" : "R");
+    assert.ok(!m.principal && m.estado === "Uso condicionado" && m.avisos.some(a => a.includes(k.bTexto.toFixed(2)) && a.includes((1.52 * Math.log10(30) + k.bTexto).toFixed(2)))); ok++;
+  }
+  assert.ok(P.magnitudL10("RLD", "DS", 30).principal && !P.magnitudL10("RLD", "DS", 600).principal && !P.magnitudL10("RLD", "SCR", 2).principal && P.magnitudL10("RLD", "SCR", 3).principal); ok++;
+  // Coeficientes contra OpenQuake 3 (hazardlib/scalerel): log A y log L o W en función de M, y M en función de log A
+  const OQ = { TMG17: { SZ: [-3.292, 0.949, -2.412, 0.583, -0.880, 0.366], SS: [-3.486, 0.942, -2.943, 0.681, -0.543, 0.261], N: [-2.551, 0.808, -1.722, 0.485, -0.829, 0.323], R: [-4.362, 1.049, -2.693, 0.614, -1.669, 0.435] },
+    WC94: { ALL: [-3.49, 0.91, 4.07, 0.98, -3.22, 0.69], SS: [-3.42, 0.90, 3.98, 1.02, -3.55, 0.74], R: [-3.99, 0.98, 4.33, 0.90, -2.86, 0.63], N: [-2.87, 0.82, 3.93, 1.02, -2.01, 0.50] } };
+  for (const t in OQ.TMG17) { const c = P.TMG17[t]; assert.deepStrictEqual([c.RA.a, c.RA.b, c.RLD.a, c.RLD.b, c.RW.a, c.RW.b], OQ.TMG17[t]); ok++; }
+  for (const t in OQ.WC94) { const x = P.WC94_X, m = P.WC94_M; assert.deepStrictEqual([x.RA[t].a, x.RA[t].b, m.RA[t].a, m.RA[t].b, x.SRL[t].a, x.SRL[t].b], OQ.WC94[t]); ok++; }
   // Moss et al. (2022): AD–M de inversas en la trinchera
   const r = P.magnitudDesdeTrinchera(1.1, { tipo: "R" });
   assert.strictEqual(r.fuenteAD, "M22"); assert.strictEqual(r.coef.a, -2.87); assert.strictEqual(r.coef.b, 0.416); ok += 3;

@@ -51,7 +51,7 @@ Las referencias bibliográficas están en Metodología.
 | WC94 | [Tablas 2A y 2B](https://doi.org/10.1785/BSSA0840040974) | Ajustes distintos en ambas direcciones. Para RW falta confirmar los límites de X. |
 | TMG17 | [Tablas 1 y 2](https://research-information.bris.ac.uk/files/148850349/BSSA_D_17_00017_R1_2.pdf#page=68) | log X en función de Mw. Se admite inversión de la recta. El área se deriva de longitud y ancho. |
 | HB02 | [Modelo bilineal](https://doi.org/10.1785/0120010148) | M en función de log A. Solo se dispone del error de intercepto. |
-| L10 | [Tablas 5 y 6](https://doi.org/10.1785/0120090189) | Cotejo primario pendiente de todas las filas y límites. |
+| L10 | [Tablas 5 y 6](https://doi.org/10.1785/0120090189) | Cotejadas con el artículo. En SRL, la tabla 6 (4,40 y 4,33) no coincide con el texto ni con la tabla 5 (4,66 y 4,58): se muestra la tabla, se avisa y no entra en el resumen. |
 | Youngs 2003 | [Apéndice de distribuciones](https://www.resolutionmineeis.us/sites/default/files/references/youngs-et-al-2003.pdf#page=26) | Gamma para D/AD en normales. Los parámetros logísticos de WC93 se cotejaron en esta fuente secundaria para esa relación. |
 | Moss 2022 | [Capítulo 4, revisión 2024](https://static1.squarespace.com/static/54628adae4b0f587f5d3e03f/t/65a8514a8ea1dd1a28228bdd/1705529682389/GIRS-2022-05_REV%2B1.17.2024.pdf) | Tabla 4.4, AD vertical dado M, rupturas completas. Forma y escala gamma según los momentos de la ec. 4.4. |
 | UCERF3 | [Figura 13](https://pubs.usgs.gov/of/2013/1165/pdf/ofr2013-1165.pdf#page=51) | Perfil medio de raíz de seno. La aplicación al sitio puntual es una hipótesis. |
@@ -104,7 +104,7 @@ node tests/dominio.cjs
 node tests/version.cjs
 ```
 
-La primera batería contiene 193 comprobaciones: cada ecuación contra su cálculo directo, sismos conocidos (Landers 1992, Hector Mine 1999, Tohoku 2011), la CDF de BPT contra integración numérica, la probabilidad Monte Carlo contra cuadratura de Simpson, el balance de momento contra el cálculo a mano, perfiles de escarpe sintéticos con desplazamiento conocido, la magnitud desde trinchera contra una simulación independiente, las edades con incertidumbre contra sus fórmulas analíticas (incluido el orden impuesto a edades traslapadas), y la media y desviación de las simulaciones Monte Carlo.
+La primera batería contiene 210 comprobaciones: cada ecuación contra su cálculo directo, sismos conocidos (Landers 1992, Hector Mine 1999, Tohoku 2011), la CDF de BPT contra integración numérica, la probabilidad Monte Carlo contra cuadratura de Simpson, el balance de momento contra el cálculo a mano, perfiles de escarpe sintéticos con desplazamiento conocido, la magnitud desde trinchera contra una simulación independiente, las edades con incertidumbre contra sus fórmulas analíticas (incluido el orden impuesto a edades traslapadas), y la media y desviación de las simulaciones Monte Carlo.
 
 La segunda batería verifica el orden, las fechas, la lectura de datos, las densidades y el cálculo conjunto. La prueba de interfaz `node tests/flujo.cjs` requiere Playwright Core y Chromium disponibles en el entorno de desarrollo. Para WebKit usa `node tests/flujo.cjs --webkit`. Se puede indicar la ruta del paquete en `PW_CORE` y el ejecutable de WebKit en `WEBKIT_BIN`. Ninguna de estas herramientas se carga en la aplicación.
 
