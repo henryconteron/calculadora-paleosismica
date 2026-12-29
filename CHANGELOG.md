@@ -2,7 +2,7 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
-## Sin publicar
+## 2026-12-29
 
 - La página abre sin conexión después de la primera visita y se puede instalar en el celular o en el computador.
 - **Leonard (2010) con la longitud de ruptura en superficie ya no entra en el resumen de magnitud (fallas inversas, normales y de rumbo).** La tabla 6 del artículo da una constante 0,25 menor que su propio texto y su tabla 5. La fila sigue en la tabla, con las dos magnitudes. Las demás relaciones no cambian.
@@ -11,9 +11,6 @@ Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anter
 - Las edades admiten años de calendario y miles de años: `1797 d.C.`, `AD 1797`, `300 a.C.`, `0.8 ka`. Se convierten a años AP.
 - Desde «Magnitud» puedes abrir el escenario sísmico con el centro del rango de magnitud.
 - Tocar un enlace con la calculadora ya abierta ahora lo aplica. Antes no pasaba nada.
-
-## 2026-12-29
-
 Las ecuaciones no cambian. Con los mismos datos, `calc.js` da los mismos números.
 
 - **Una ficha ya no muestra un cálculo simplificado cuando en el modo completo escribiste errores, edades AP u otra distribución.** Enseña el resultado del modo completo.
