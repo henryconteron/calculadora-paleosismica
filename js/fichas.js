@@ -104,7 +104,7 @@
         var r = P.magnitudWC94("SRL", t, v.L, C.num("m-SRL-s"));
         if (!r) return null;
         return { titulo: "Magnitud", valor: un(r.M, 1), nota: rango(r.M - r.sigma, r.M + r.sigma),
-          aviso: r.avisos.length ? "Pocos sismos de este tipo han tenido una ruptura así. Tómalo con cuidado." : "" };
+          aviso: r.avisos.join(" ") };
       }
     },
     trinchera: {
@@ -113,11 +113,12 @@
       chips: Object.assign({ en: "k-tipo" }, MECANISMO), lento: true,
       calc: function (v, t) {
         var b = C.num("k-b"), a = C.num("k-mmin"), z = C.num("k-mmax"), x = C.num("k-xl"), s = C.num("k-d-s"), m = $("k-modelo").value;
+        if (s < 0 || !(b > 0) || !isFinite(a) || !isFinite(z) || x < 0 || x > 0.5) return null;
         var c = P.evaluarTrinchera(v.d, { tipo: t, modelo: m === "auto" ? null : m, xL: isFinite(x) ? x : null, sigmaD: s > 0 ? s : 0,
           Mmin: a, Mmax: z, bGR: b, ruptura: $("k-rup").value === "si", extrapolar: $("k-extrapolar").checked, apriori: $("k-apriori").value });
         if (!c || !c.resultado) return null;
         return { titulo: "Magnitud", valor: un(c.resultado.mediana, 1), nota: rango(c.resultado.p16, c.resultado.p84) + " Es amplio porque un solo punto no muestra toda la ruptura.",
-          aviso: t === "R" ? "En fallas inversas usa solo la parte vertical del movimiento." : "" };
+          aviso: (t === "R" ? "En fallas inversas usa solo la parte vertical del movimiento. " : "") + (c.fuera && $("k-extrapolar").checked ? "Se permitió extrapolar. Revisa el rango en Más detalle." : "") };
       },
       dibujo: function (c, v, t) { return DIBUJOS.trinchera(c, v.d, t); }
     },
@@ -137,7 +138,6 @@
       nombre: "Un rasgo desplazado", da: "Te da la tasa", tono: ["#63d8c8", "#bdf1ea", "#1fa896"], panel: "tasa", ademas: "el error de cada dato",
       campos: [{ id: "D", pregunta: "¿Cuánto se desplazó el rasgo?", u: "m", en: "t-D-1", ini: 12, min: 0.5, max: 500, falta: "el desplazamiento" },
         { id: "E", pregunta: "Edad, en miles de años", u: "ka", en: "t-E-1", ini: 8, min: 0.2, max: 500, falta: "la edad" }],
-      alEscribir: function () { C.poner("t-medida", "neto"); normal("t-D"); normal("t-E"); },
       calc: function (v) {
         var r = v.D / v.E;
         return { titulo: "La falla se mueve", valor: corto(r), u: "mm al año", crudo: r, nota: "Un canal, una terraza o una morrena sirven, si sabes su edad." };
@@ -150,7 +150,6 @@
       campos: [{ id: "v", pregunta: "¿A qué ritmo se mueve la falla?", u: "mm/año", en: "r-T-1", ini: 1, min: 0.05, max: 40, falta: "la tasa" },
         { id: "D", pregunta: "Movimiento en cada sismo", u: "m", en: "r-D-1", ini: 2, min: 0.1, max: 10, falta: "el movimiento en cada sismo" }],
       otros: ["e-edades", "e-curva", "b-M"],
-      alEscribir: function () { normal("r-T"); normal("r-D"); },
       calc: function (v) {
         var T = v.D * 1000 / v.v;
         return { titulo: "Rompe cada", valor: corto(T), u: "años", crudo: T, nota: "En promedio, si todo el movimiento ocurre en sismos de ese tamaño." };
@@ -162,10 +161,9 @@
       nombre: "El último sismo", da: "Te da la probabilidad", tono: ["#c9a7ff", "#ebdfff", "#9b6bf0"], panel: "probabilidad", ademas: "el error de cada dato y la comparación con Poisson",
       campos: [{ id: "mu", pregunta: "¿Cada cuánto se repite?", u: "años", en: "p-mu", ini: 1000, min: 50, max: 20000, falta: "cada cuánto se repite" },
         { id: "te", pregunta: "Años desde el último", u: "años", en: "p-te", ini: 600, min: 1, max: 20000, falta: "los años desde el último" }],
-      alEscribir: function () { C.poner("p-modo", "te"); },
       leer: function (c) { return c.id === "te" && $("p-modo").value !== "te" ? NaN : C.num(c.en); },
       calc: function (v) {
-        var a = C.num("p-alfa"), dt = C.num("p-dt"); if (!(a > 0 && a <= 2)) a = 0.5; if (!(dt > 0)) dt = 50;
+        var a = C.num("p-alfa"), dt = C.num("p-dt"); if (!(a > 0 && a <= 2 && dt > 0)) return null;
         var b = P.probabilidadBPT(v.mu, a, v.te, dt), q = P.probabilidadPoisson(v.mu, dt);
         if (b === null || !isFinite(b)) return null;
         return { titulo: "En los próximos " + corto(dt) + " años", valor: porciento(b), u: "%", crudo: b,
@@ -193,15 +191,12 @@
         { id: "W", pregunta: "Ancho", u: "km", en: "o-W", ini: 15, min: 1, max: 150, falta: "el ancho" },
         { id: "D", pregunta: "Movimiento promedio", u: "m", en: "o-D", ini: 2, min: 0.05, max: 20, falta: "el movimiento promedio" }],
       calc: function (v) {
-        var mu = C.num("o-mu"), r = P.momentoConIncertidumbre({ L: v.L, W: v.W, D: v.D, mu: (mu > 0 ? mu : 30) * 1e9 });
-        return r && { titulo: "Magnitud", valor: un(r.mw, 1), nota: "Sale del momento sísmico: área por movimiento por rigidez de la roca (" + corto(mu > 0 ? mu : 30) + "\u00a0GPa)." };
+        var mu = C.num("o-mu"), r = P.momentoConIncertidumbre({ L: v.L, W: v.W, D: v.D, mu: mu * 1e9 });
+        return r && { titulo: "Magnitud", valor: un(r.mw, 1), nota: "Sale del momento sísmico: área por movimiento por rigidez de la roca (" + corto(mu) + "\u00a0GPa)." };
       },
       dibujo: function (c, v) { return DIBUJOS.plano(c, v.L, v.W); }
     }
   };
-  function normal(p) { // el valor de la ficha es una media, no el mínimo de un rango uniforme
-    if ($(p + "-tipo").value !== "normal") { C.poner(p + "-tipo", "normal"); C.poner(p + "-2", ""); }
-  }
 
   // Terreno de la primera ficha: la ruptura se arrastra.
   var TERRENO = "<svg class='f-cerros' viewBox='0 0 640 420' preserveAspectRatio='xMidYMax slice' aria-hidden='true'>" +
@@ -225,21 +220,43 @@
       lienzo(arte).replace("meet", "slice") + "</button>";
   }).join("");
   // Qué hay escrito de cada ficha. Solo cuenta lo que puso la persona: los números de ejemplo no.
+  // No convertir un modelo del modo completo a otro al abrir o recorrer las fichas.
+  function soloDetalle(k) {
+    var x = F[k], t = tipoDe(x);
+    if (x.chips && !x.chips.ops.some(function (o) { return o[0] === t; })) return "El mecanismo elegido se consulta en el modo completo.";
+    if (k === "probabilidad" && ($("p-modo").value === "ap" || C.vinculada() || ["p-mu-s", "p-te-s", "p-alfa-s"].some(C.dado)))
+      return "Consulta las edades AP, el vínculo y las incertidumbres en el modo completo.";
+    if (x.campos.some(function (c) { return C.dado(c.en) && !valido(c, C.num(c.en)); })) return "Hay datos fuera de rango en el modo completo.";
+    if (k === "ruptura" && !$("m-usar-WC94").checked) return "La ficha usa Wells y Coppersmith y esa relación está desactivada.";
+    if (k === "escarpe" && (C.num("s-buz-s") < 0 || !(C.num("s-buz") > 0 && C.num("s-buz") <= 90))) return "Revisa el buzamiento en el modo completo.";
+    if (k === "escarpe" && C.dado("s-perfil")) return "El perfil del escarpe se analiza en el modo completo.";
+    if (k === "marcador" && $("t-medida").value === "vertical") return "La separación vertical requiere el buzamiento.";
+    if (k === "marcador" || k === "recurrencia") {
+      var ps = k === "marcador" ? ["t-D", "t-E"] : ["r-T", "r-D"];
+      if (ps.some(function (p) { return $(p + "-tipo").value === "uniforme" || C.num(p + "-2") !== 0 && C.dado(p + "-2"); }))
+        return "El cálculo con distribuciones se hace en el modo completo.";
+    }
+    if (k === "plano" && ["o-L-s", "o-W-s", "o-D-s", "o-mu-s"].some(function (id) { return C.num(id) < 0; }))
+      return "Revisa las incertidumbres del plano.";
+    return "";
+  }
+  function valido(c, n) { return isFinite(n) && (n > 0 || c.id === "te" && n === 0); }
   function leer(k) {
     var x = F[k], v = {}, dado = {};
     x.campos.forEach(function (c) {
       var n = x.leer ? x.leer(c) : C.num(c.en);
-      dado[c.id] = C.dado(c.en) && n > 0;
+      dado[c.id] = C.dado(c.en) && valido(c, n);
       v[c.id] = dado[c.id] || (c.supuesto && n > 0) ? n : NaN;
     });
     return { v: v, dado: dado };
   }
-  function tipoDe(x) { var t = x.chips ? $(x.chips.en).value : null; return x.chips && !x.chips.ops.some(function (o) { return o[0] === t; }) ? "SS" : t; }
+  function tipoDe(x) { return x.chips ? $(x.chips.en).value : null; }
   function faltan(x, dado) { return x.campos.filter(function (c) { return !c.supuesto && !dado[c.id]; }); }
   function estado(k) {
     var x = F[k], l = leer(k), f = faltan(x, l.dado), alguno = x.campos.some(function (c) { return l.dado[c.id] && !c.supuesto; });
     var otros = (x.otros || []).some(C.dado), completa = !f.length, r = null;
-    if (completa) { try { r = x.calc(l.v, tipoDe(x)); } catch (e) { r = null; } }
+    if (soloDetalle(k)) otros = otros || x.campos.some(function (c) { return C.dado(c.en); });
+    else if (completa) { try { r = x.calc(l.v, tipoDe(x)); } catch (e) { r = null; } }
     return { hay: completa || otros, otros: otros, parcial: alguno && !completa && !otros, faltan: f.map(function (c) { return c.falta; }), res: r };
   }
   function unir(l) { return l.length > 1 ? l.slice(0, -1).join(", ") + " y " + l[l.length - 1] : l.join(""); }
@@ -286,13 +303,15 @@
   function abrir(k, desdeHistoria, traidos) {
     var x = F[k]; if (!x) return false;
     actual = k; valores = {};
+    var motivo = soloDetalle(k);
+    if (motivo) traidos = null;
     var l = leer(k); dado = l.dado; otro = null;
     x.campos.forEach(function (c) {
       var v = l.v[c.id];
       // Un valor que viene de la ficha anterior no pisa uno que la persona haya escrito.
       if (traidos && traidos[c.id] > 0 && (!dado[c.id] || v === derivado[c.en])) { v = derivado[c.en] = traidos[c.id]; dado[c.id] = true; }
       else if (traidos && traidos[c.id] > 0 && traidos[c.id] !== v) otro = { c: c, v: traidos[c.id] };
-      valores[c.id] = v > 0 ? +(+v).toPrecision(4) : c.ini;
+      valores[c.id] = valido(c, v) ? v : c.ini;
     });
     tipo = tipoDe(x);
     var p = x.campos[0], terreno = x.clase === "terreno";
@@ -317,6 +336,23 @@
       "</div><div class='f-res' aria-live='polite'></div><div class='f-mas'><p class='f-estado'><span></span> <button type='button' data-quitar hidden>Quitar</button><button type='button' data-usar hidden></button></p>" +
       "<button type='button' class='boton claro' data-sigue>" + (x.sigue ? x.sigue.texto : sig ? "Siguiente: " + F[sig].nombre.toLowerCase() : "Ver el informe") + "</button>" +
       "<button type='button' class='boton contorno' data-detalle>Más detalle</button></div></div>";
+    if (motivo) {
+      res = null; clearTimeout(espera);
+      v.querySelectorAll(".f-principal, .f-otro, .f-suelo, .f-chips, .f-dibujo, [data-sigue]").forEach(function (e) { e.style.display = "none"; });
+      var hecho = null; try { hecho = window.Informe && window.Informe.resultado(k); } catch (e) { hecho = null; }
+      if (hecho) {
+        v.querySelector("h2").textContent = x.nombre;
+        var l = document.createElement("dl"); l.className = "f-puesto";
+        hecho.medido.forEach(function (m) { ["dt", "dd"].forEach(function (e, i) { var n = document.createElement(e); n.textContent = m[i]; l.appendChild(n); }); });
+        v.querySelector(".f-principal").after(l);
+        v.querySelector(".f-res").innerHTML = "<p class='f-tit'>" + hecho.titulo + "</p><p class='f-valor'>" + hecho.valor + (hecho.u ? "<small> " + hecho.u + "</small>" : "") + "</p><p class='f-nota'>" +
+          (hecho.rango ? "Rango: " + hecho.rango + ". " : "") + "Calculado en el modo completo con todos tus datos.</p>";
+        v.querySelector(".f-estado span").textContent = "Para cambiarlos, abre Más detalle.";
+      } else {
+        v.querySelector(".f-res").textContent = motivo;
+        v.querySelector(".f-estado span").textContent = "Abre Más detalle para revisar los datos sin cambiar los supuestos.";
+      }
+    }
     v.querySelectorAll("input[type=range]").forEach(function (e) {
       var c = x.campos.filter(function (q) { return q.id === e.dataset.c; })[0];
       e.addEventListener("input", function () { valores[c.id] = valorDe(c, +e.value); dado[c.id] = true; pintar(c.id, "barra"); });
@@ -324,8 +360,8 @@
     });
     v.querySelectorAll("input[type=number]").forEach(function (e) {
       var c = x.campos.filter(function (q) { return q.id === e.dataset.n; })[0];
-      e.addEventListener("input", function () { valores[c.id] = parseFloat(e.value); dado[c.id] = valores[c.id] > 0; ancho(e); pintar(c.id, "numero"); });
-      e.addEventListener("change", function () { if (valores[c.id] > 0) pasar(); else { C.borrar(c.en); C.guardar(); } });
+      e.addEventListener("input", function () { valores[c.id] = parseFloat(e.value); dado[c.id] = valido(c, valores[c.id]); ancho(e); pintar(c.id, "numero"); });
+      e.addEventListener("change", function () { if (valido(c, valores[c.id])) pasar(); else { C.borrar(c.en); C.guardar(); } });
       e.addEventListener("focus", function () { e.select(); });
       e.addEventListener("keydown", function (ev) { if (ev.key === "Enter") e.blur(); });
     });
@@ -345,7 +381,8 @@
     });
     v.querySelectorAll("[data-paso]").forEach(function (b) { b.addEventListener("click", function () { pasar(); abrir(b.dataset.paso); }); });
     C.vista("ficha", "ficha-" + k, desdeHistoria);
-    pintar();
+    if (!motivo) pintar();
+    else v.querySelectorAll("[data-paso]").forEach(function (b) { b.setAttribute("aria-label", F[b.dataset.paso].nombre); });
     v.querySelector("h2").focus({ preventScroll: true });
     return true;
   }
@@ -356,7 +393,7 @@
     x.campos.forEach(function (c) {
       var n = v.querySelector("[data-n=" + c.id + "]"), b = v.querySelector("[data-c=" + c.id + "]"), val = valores[c.id];
       if (!(c.id === id && origen === "numero")) { n.value = val; ancho(n); }
-      if (!(c.id === id && origen === "barra") && val > 0) b.value = posDe(c, val);
+      if (!(c.id === id && origen === "barra") && valido(c, val)) b.value = val === 0 ? 0 : posDe(c, val);
       b.style.setProperty("--p", b.value / 1000);
       b.setAttribute("aria-valuetext", val + " " + c.u);
       v.querySelector("[data-ej=" + c.id + "]").hidden = !!dado[c.id];
@@ -377,25 +414,25 @@
     if (x.lento && origen) espera = setTimeout(resultado, 50); else resultado();
   }
   function resultado() {
-    var x = F[actual], v = $("vista-ficha"), bien = x.campos.every(function (c) { return valores[c.id] > 0; });
+    var x = F[actual], v = $("vista-ficha"), bien = !soloDetalle(actual) && x.campos.every(function (c) { return valido(c, valores[c.id]); });
     try { res = bien ? x.calc(valores, tipo) : null; } catch (e) { res = null; }
     v.querySelector(".f-res").innerHTML = res ? "<p class='f-tit'>" + res.titulo + "</p><p class='f-valor'>" + res.valor + (res.u ? "<small> " + res.u + "</small>" : "") + "</p><p class='f-nota'>" + res.nota + "</p>" + (res.aviso ? "<p class='f-aviso'>" + res.aviso + "</p>" : "")
       : "<p class='f-tit'>" + (bien ? "Con ese dato no hay relación publicada que sirva." : "Escribe un número mayor que cero.") + "</p>";
+    if (!res && bien) v.querySelector(".f-estado span").textContent = "Revisa los valores y las opciones en Más detalle.";
     var s = v.querySelector("[data-sigue]"); if (s) s.disabled = !res;
     if (x.dibujo && res) v.querySelector(".f-dibujo").innerHTML = lienzo(x.dibujo([x.tono[1], x.tono[2]], valores, tipo, res));
   }
   // Lleva a la sección completa lo que escribió la persona. Los números de ejemplo se quedan aquí.
   function pasar() {
-    var x = F[actual], l = x.campos.filter(function (c) { return dado[c.id] && valores[c.id] > 0; });
+    if (soloDetalle(actual)) return;
+    var x = F[actual], l = x.campos.filter(function (c) { return dado[c.id] && valido(c, valores[c.id]); });
     if (!l.length) return;
-    if (x.alEscribir) x.alEscribir();
-    if (x.chips) C.poner(x.chips.en, tipo);
     l.forEach(function (c) {
       if (C.dado(c.en) && C.num(c.en) === valores[c.id]) return;
       var t = String(valores[c.id]);
       C.poner(c.en, t); if (!C.dado(c.en)) C.poner(c.en, valores[c.id].toFixed(1)); // igual al valor por defecto, pero confirmado
     });
-    C.guardar();
+    // C.poner ya notifica la edición. Visitar la ficha no debe iniciar un guardado.
   }
   window.Fichas = { abrir: abrir, existe: function (k) { return !!F[k]; }, actual: function () { return actual; }, lista: ORDEN, estado: estado, unir: unir, corto: corto, datos: function (k) { return F[k]; } };
 })();

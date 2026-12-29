@@ -92,6 +92,7 @@
     document.querySelectorAll(".pestanas button").forEach(function (x) {
       var activo = x.dataset.panel === panel;
       x.classList.toggle("activa", activo);
+      x.tabIndex = activo ? 0 : -1;
       x.setAttribute("aria-selected", activo ? "true" : "false");
       if (activo) setTimeout(function () { var c = x.parentElement; c.scrollLeft = x.offsetLeft - c.offsetLeft - (c.clientWidth - x.offsetWidth) / 2; }, 0);
     });
@@ -107,12 +108,32 @@
     document.body.dataset.vista = cual;
     document.dispatchEvent(new CustomEvent("vista", { detail: cual }));
     if (sinPaso || !history.pushState) return;
+    if (cargando && desdeEnlace) return;
     if (igual || cargando) history.replaceState(null, "", "#" + ancla);
     else { history.pushState(null, "", "#" + ancla); window.scrollTo(0, 0); }
   }
   var cargando = true;
   document.querySelectorAll(".pestanas button").forEach(function (b) {
-    b.addEventListener("click", function () { abrir(b.dataset.panel); });
+    var panel = b.dataset.panel;
+    b.id = "tab-" + panel;
+    b.tabIndex = b.getAttribute("aria-selected") === "true" ? 0 : -1;
+    b.setAttribute("aria-controls", panel);
+    $(panel).setAttribute("aria-labelledby", b.id);
+    b.addEventListener("click", function () { abrir(panel); });
+    b.addEventListener("keydown", function (ev) {
+      if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      var tabs = b.parentNode.querySelectorAll("[role=tab]"), i = Array.prototype.indexOf.call(tabs, b);
+      switch (ev.key) {
+        case "ArrowRight": i = (i + 1) % tabs.length; break;
+        case "ArrowLeft": i = (i + tabs.length - 1) % tabs.length; break;
+        case "Home": i = 0; break;
+        case "End": i = tabs.length - 1; break;
+        default: return;
+      }
+      ev.preventDefault();
+      abrir(tabs[i].dataset.panel);
+      tabs[i].focus();
+    });
   });
 
   // ---------------------------------------------------------------------------
@@ -326,6 +347,7 @@
     $("m-tipo").value = "SS"; $("m-scr").checked = false;
     var v = { SRL: [85, 5], RLD: [], RW: [], RA: [], MD: [6.0, 0.5], AD: [] };
     P.PARAMS.forEach(function (p) { $("m-" + p).value = v[p][0] || ""; $("m-" + p + "-s").value = v[p][1] || ""; });
+    marcarEjemplos(["m-SRL","m-SRL-s","m-MD","m-MD-s"], true);
     calcMagnitud();
   });
   escuchar(["m-tipo", "m-origen", "m-scr", "m-usar-WC94", "m-usar-L10", "m-usar-HB02", "m-usar-TMG17"], calcMagnitud);
@@ -429,10 +451,12 @@
   var calcTasaDemorada = demorar(calcTasa, 200);
   escuchar(["t-medida", "t-n", "t-semilla", "t-D-tipo", "t-D-1", "t-D-2", "t-E-tipo", "t-E-1", "t-E-2", "t-B-tipo", "t-B-1", "t-B-2"], calcTasaDemorada);
   $("t-copiar").addEventListener("click", function () {
+    calcTasa();
     if (!ultimaTasa) return;
     copiar("Tasa de deslizamiento (Monte Carlo, N = " + ultimaTasa.n + "): " + textoResumen(ultimaTasa, "mm/a", 3), this);
   });
   $("t-csv").addEventListener("click", function () {
+    calcTasa();
     if (!ultimaTasa) return;
     var o = ultimaTasa.ordenado, paso = Math.max(1, Math.floor(o.length / 100000)), l = ["tasa_mm_a"];
     for (var i = 0; i < o.length; i += paso) l.push(o[i].toPrecision(6));
@@ -444,6 +468,7 @@
     $("t-E-tipo").value = "normal"; $("t-E-1").value = 10; $("t-E-2").value = 1;
     $("t-B-tipo").value = "uniforme"; $("t-B-1").value = 40; $("t-B-2").value = 60;
     ["t-D-tipo", "t-E-tipo", "t-B-tipo"].forEach(function (id) { $(id).dispatchEvent(new Event("change")); });
+    marcarEjemplos(["t-D-1","t-D-2","t-E-1","t-E-2","t-B-1","t-B-2"], true);
     calcTasa();
   });
 
@@ -451,6 +476,14 @@
   // Escarpe: separación vertical y desplazamiento neto desde un perfil
   // ---------------------------------------------------------------------------
   var ultimoEscarpe = null;
+  // Conservar los decimales de precisión milimétrica y avisar si parecen millares.
+  function avisoDecimal(id, soloAnio) {
+    var ambiguo = $(id).value.split(/\r?\n/).some(function (linea) {
+      var dato = soloAnio ? linea.trim().split(/[;\s]/)[0] : linea;
+      return /(?:^|[;\s])[+-]?[1-9]\d{0,2}\.\d{3}(?=$|[;,\s])/.test(dato);
+    });
+    return ambiguo ? "Se interpretó el punto como decimal. Escribe los miles sin separador." : "";
+  }
   function calcEscarpe() {
     var errores = [], perfil = P.leerPerfil($("s-perfil").value, errores);
     var r0 = [num("s-i0"), num("s-i1")], r1 = [num("s-d0"), num("s-d1")], rc = [num("s-c0"), num("s-c1")];
@@ -462,28 +495,34 @@
       $("s-graf").innerHTML = "";
       return;
     }
+    marcarInvalido("s-buz-s", sbuz < 0);
+    if (sbuz < 0) {
+      $("s-res").innerHTML = "<p class='error'>La σ del buzamiento debe ser no negativa.</p>";
+      $("s-graf").innerHTML = "";
+      return;
+    }
     var listo = perfil.length >= 4 && r0.every(isFinite) && r1.every(isFinite);
     var alt = num("s-alt");
     marcarInvalido("s-alt", alt <= 0);
     if (!listo && !$("s-perfil").value.trim() && alt > 0 && buz > 0 && buz <= 90) {
       var directo = P.netoDesdeSeparacion(alt, buz, 0);
+      if (!directo) {
+        $("s-res").innerHTML = "<p class='error'>El buzamiento es demasiado pequeño para convertir la separación.</p>";
+        $("s-graf").innerHTML = "";
+        return;
+      }
       ultimoEscarpe = { directo: directo, vs: alt, buz: buz };
       $("s-graf").innerHTML = "";
       $("s-res").innerHTML = "<div class='cifras'><div class='cifra destacada'><span>Desplazamiento neto D</span><b>" + f(directo.neto, 2) + " <small>m</small></b></div>" +
         "<div class='cifra'><span>Componente horizontal</span><b>" + f(directo.horizontal, 2) + " <small>m</small></b></div></div>" +
-        "<p class='nota'>D = VS / sen δ, con el terreno casi plano a ambos lados. Con un perfil también salen la pendiente del terreno y el intervalo.</p>";
+        "<p class='nota'>D = VS / sen δ, con el terreno casi plano a ambos lados. Con un perfil también salen la pendiente del terreno y el intervalo.</p>" +
+        (sbuz > 0 ? "<p class='aviso'>Sin perfil, la incertidumbre del buzamiento no se propaga.</p>" : "");
       $("s-usar").hidden = false;
       return;
     }
     if (!listo) {
       $("s-res").innerHTML = $("s-perfil").value.trim() && perfil.length < 4 ? "<p class='error'>El perfil necesita al menos 4 puntos con dos números por línea.</p>" : "";
       $("s-graf").innerHTML = ""; return;
-    }
-    marcarInvalido("s-buz-s", sbuz < 0);
-    if (sbuz < 0) {
-      $("s-res").innerHTML = "<p class='error'>La σ del buzamiento debe ser no negativa.</p>";
-      $("s-graf").innerHTML = "";
-      return;
     }
     var dBuz = buz > 0 && buz <= 90 ? (sbuz > 0 ? { tipo: "normal", media: buz, sigma: sbuz } : { tipo: "fijo", valor: buz }) : null;
     var r = P.analizarEscarpe(perfil, { izq: r0, der: r1, cara: rc.every(isFinite) ? rc : null }, { colgante: $("s-colgante").value, buzamiento: dBuz, n: 50000, semilla: 2026 });
@@ -509,7 +548,8 @@
       "D = VS·cos θ / sen(δ + θ). El intervalo incluye dónde se mide VS sobre la cara, el error de los ajustes y la incertidumbre del buzamiento.</p>";
     if (r.paralelas > 3) html += "<p class='aviso'>Las dos superficies difieren en " + f(r.paralelas, 1) + "° de pendiente: VS cambia mucho según dónde se mida. Revisa los tramos o si el escarpe es compuesto.</p>";
     if (r.mc && r.mc.descartadas) html += "<p class='aviso'>" + r.mc.descartadas + " muestras dan δ + θ ≤ 0 y se descartaron.</p>";
-    $("s-res").innerHTML = html;
+    var aviso = avisoDecimal("s-perfil", false);
+    $("s-res").innerHTML = html + (aviso ? "<p class='aviso'>" + aviso + "</p>" : "");
     // Gráfico: perfil y rectas ajustadas
     var xs = perfil.map(function (p) { return p[0]; }), zs = perfil.map(function (p) { return p[1]; });
     var xa = Math.min.apply(null, xs), xb = Math.max.apply(null, xs);
@@ -539,9 +579,11 @@
     $("s-perfil").value = lin.join("\n");
     $("s-i0").value = 0; $("s-i1").value = 30; $("s-c0").value = 37; $("s-c1").value = 43; $("s-d0").value = 50; $("s-d1").value = 80;
     $("s-colgante").value = "der"; $("s-buz").value = 60; $("s-buz-s").value = 5;
+    marcarEjemplos(["s-perfil","s-i0","s-i1","s-c0","s-c1","s-d0","s-d1","s-buz-s"], true);
     calcEscarpe();
   });
   $("s-usar").addEventListener("click", function () {
+    calcEscarpe();
     var r = ultimoEscarpe;
     if (!r || !(r.mc || r.directo)) return;
     $("t-medida").value = "neto"; $("t-medida").dispatchEvent(new Event("change"));
@@ -550,6 +592,7 @@
     $("t-D-2").value = r.mc ? ((r.mc.neto.p84 - r.mc.neto.p16) / 2).toFixed(2) : "";
     abrir("tasa");
     calcTasa();
+    marcarEjemplos(["t-D-1", "t-D-2"], hayEjemplo("s-"));
   });
 
   // ---------------------------------------------------------------------------
@@ -588,7 +631,7 @@
     var diagnostico = "Rango de M de AD–M " + control.rango.join("–") + ". Masa posterior fuera de ese rango al evaluar " +
       mmin + "–" + mmax + " con la previa elegida, " + pct(control.masaFuera) + ".";
     if (!r) return fallo(diagnostico + " El intervalo admisible es vacío o mide menos de 0,01. Ajusta los límites o permite extrapolar.");
-    ultimaTrin = { r: r, control: control, d: d, sd: sd > 0 ? sd : 0, tipo: tipo, base: base };
+    ultimaTrin = { r: r, control: control, d: d, sd: sd > 0 ? sd : 0, tipo: tipo, base: opc };
     var html = "<p class='" + (control.fuera ? "aviso" : "nota") + "'>" +
       (control.fuera && extrapolar ? "<b>Extrapolación solicitada.</b> " : "") + diagnostico +
       " Cálculo sobre " + control.soporte.join("–") + " con " + control.componente + ".</p>";
@@ -655,8 +698,10 @@
   }
   escuchar(["r-D-tipo", "r-D-1", "r-D-2", "r-T-tipo", "r-T-1", "r-T-2"], demorar(calcRecurrencia, 200));
   $("r-usar").addEventListener("click", function () {
+    calcRecurrencia();
     if (!ultimaRec) return;
     usarMediana(ultimaRec.mediana);
+    marcarEjemplos(["p-mu"], hayEjemplo("r-"));
     calcProbabilidad();
     abrir("probabilidad");
   });
@@ -702,8 +747,10 @@
   }
   escuchar(["b-M", "b-M-s", "b-L", "b-L-s", "b-W", "b-W-s", "b-v", "b-v-s", "b-mu", "b-mu-s", "b-c"], demorar(calcBalance, 200));
   $("b-usar").addEventListener("click", function () {
+    calcBalance();
     if (!ultimoBalance) return;
     usarMediana(ultimoBalance.mediana);
+    marcarEjemplos(["p-mu"], hayEjemplo("b-"));
     calcProbabilidad();
     abrir("probabilidad");
   });
@@ -756,7 +803,7 @@
         } else eventos.splice(pos - 1, 0, curva);
       }
     }
-    $("e-curva-nota").textContent = curva ? curva.x.length + " puntos, de " + curva.x[0] + " a " + curva.x[curva.x.length - 1] + " AP." : "";
+    $("e-curva-nota").textContent = curva ? curva.x.length + " puntos, de " + curva.x[0] + " a " + curva.x[curva.x.length - 1] + " AP. " + avisoDecimal("e-curva", true) : "";
     ultimosEventos = null; $("e-usar").hidden = true;
     ["e-graf", "e-hist"].forEach(function (id) { $(id).innerHTML = ""; });
     $("e-tabla").innerHTML = "";
@@ -871,6 +918,7 @@
     if (!ultimosEventos) return;
     vincularEventos();
     abrir("probabilidad");
+    marcarEjemplos(["p-mu", "p-te"], hayEjemplo("e-"));
   });
 
   // ---------------------------------------------------------------------------
@@ -1045,9 +1093,20 @@
   // Guardar datos (navegador y enlace) e informe imprimible
   // ---------------------------------------------------------------------------
   var CLAVE = "calculadora-paleosismica-v1";
+  var desdeEnlace = location.hash.indexOf("#d=") === 0;
+  var ejemplos = new Set();
+  function marcarEjemplos(ids, activo) {
+    ids.forEach(function (id) {
+      if (activo && cambiado($(id)) && $(id).value !== "") ejemplos.add(id);
+      else ejemplos.delete(id);
+    });
+  }
+  function hayEjemplo(prefijo) {
+    return Array.from(ejemplos).some(function (id) { return id.indexOf(prefijo) === 0; });
+  }
   function campos(raiz) {
     return Array.prototype.filter.call((raiz || document.querySelector("main")).querySelectorAll("input[id], select[id], textarea[id]"),
-      function (e) { return e.type !== "button" && e.type !== "file"; });
+      function (e) { return e.type !== "button" && e.type !== "file" && e.id !== "n-incluir"; });
   }
   function porDefecto(e) {
     if (e.tagName === "SELECT") {
@@ -1070,6 +1129,7 @@
     if (isFinite(ANIO) && (d["e-edades"] || d["e-curva"] || d["p-modo"] === "ap")) d["e-anio"] = String(ANIO);
     var o = { v: 2, s: 1, d: d, p: panelActivo() };
     if (vinculo) o.origen = "edades";
+    if (ejemplos.size) o.ejemplos = Array.from(ejemplos);
     return o;
   }
   function codificar(o) {
@@ -1089,11 +1149,28 @@
       var o = estado();
       if (Object.keys(o.d).length) localStorage.setItem(CLAVE, JSON.stringify(o));
       else localStorage.removeItem(CLAVE);
-    } catch (err) { /* modo privado o almacenamiento lleno */ }
+    } catch (err) { $("i-nota").textContent = "No se pudieron guardar los datos en este navegador. Conserva una copia del enlace en un lugar privado."; }
   }
-  function aplicar(o) {
-    if (!o || !o.d) return false;
+  // Un enlace con algo ilegible se rechaza entero. La sesión propia recupera lo que se pueda y dice qué faltó.
+  var perdidos = [];
+  function aplicar(o, propia) {
+    if (!o || !o.d || typeof o.d !== "object" || Array.isArray(o.d) || (o.v !== 1 && o.v !== 2)) return false;
     var ids = Object.keys(o.d).filter(function (id) { return $(id) && campos().indexOf($(id)) >= 0; });
+    // Validar antes de escribir. El navegador vacía en silencio un select o número incompatible.
+    if (!ids.length || !propia && ids.length !== Object.keys(o.d).length) return false;
+    function malo(id) {
+      var e = $(id), v = o.d[id];
+      if (esMarca(e)) return [0, 1, true, false].indexOf(v) < 0;
+      if (typeof v !== "string" && typeof v !== "number") return true;
+      if (id === "m-reg-param") return v !== "" && P.PARAMS.indexOf(v) < 0;
+      if (e.tagName === "SELECT") return !Array.prototype.some.call(e.options, function (op) { return op.value === String(v); });
+      var prueba = e.cloneNode(false);
+      prueba.value = v;
+      return v !== "" && (prueba.value === "" || (e.type === "number" && !isFinite(prueba.valueAsNumber)));
+    }
+    perdidos = Object.keys(o.d).filter(function (id) { return ids.indexOf(id) < 0 || malo(id); });
+    if (perdidos.length && !propia) return false;
+    ids = ids.filter(function (id) { return perdidos.indexOf(id) < 0; });
     if (!ids.length) return false;
     // Primero las listas (cambian etiquetas y modos), luego los valores.
     function primero(e) { return e.tagName === "SELECT" || esMarca(e) ? 0 : 1; }
@@ -1104,6 +1181,7 @@
       else e.value = String(o.d[id]);
       e.dispatchEvent(new Event(primero(e) === 0 ? "change" : "input", { bubbles: true }));
     });
+    if (Array.isArray(o.ejemplos)) marcarEjemplos(o.ejemplos.filter(function (id) { return ids.indexOf(id) >= 0; }), true);
     if (o.d["p-mu-s"] || o.d["p-alfa-s"] || o.d["p-te-s"]) $("p-inc").open = true;
     if (o.d["e-curva"]) $("e-oxcal").open = true;
     if (o.v === 2 && o.origen === "edades") {
@@ -1131,14 +1209,32 @@
     guardar();
   }
   var diferirGuardado = demorar(guardarPendiente, 400);
-  function guardarLuego() {
+  function guardarLuego(ev) {
+    if (cargando || ev && ev.target.id === "n-incluir") return;
+    if (ev && ev.target.id) ejemplos.delete(ev.target.id);
+    if (desdeEnlace) {
+      if (ev && !ev.target.id) return;
+      if (desdeEnlace === "temporal") return;
+      try {
+        if (localStorage.getItem(CLAVE) && !window.confirm("¿Reemplazar el trabajo guardado en este navegador por los datos del enlace y tus cambios?")) {
+          desdeEnlace = "temporal";
+          $("i-nota").textContent = "El trabajo anterior sigue guardado. Conserva tus cambios con Copiar enlace.";
+          return;
+        }
+      } catch (err) { /* guardar informa del fallo */ }
+      desdeEnlace = false;
+      if (location.hash.indexOf("#d=") === 0) history.replaceState(null, "", "#" + panelActivo());
+    }
     pendienteGuardar = true;
     diferirGuardado();
   }
   window.addEventListener("pagehide", guardarPendiente);
   document.querySelector("main").addEventListener("input", guardarLuego);
   document.querySelector("main").addEventListener("change", guardarLuego);
-  document.querySelectorAll("main button").forEach(function (b) { b.addEventListener("click", guardarLuego); });
+  // La navegación, copiar o imprimir no son ediciones.
+  document.querySelectorAll("#o-calcW, #s-usar, #e-usar, #r-usar, #b-usar, #m-ejemplo, #s-ejemplo, #t-ejemplo").forEach(function (b) {
+    b.addEventListener("click", function () { guardarLuego(); });
+  });
 
   $("i-enlace").addEventListener("click", function () {
     var o = estado();
@@ -1150,7 +1246,7 @@
   $("i-borrar").addEventListener("click", function () {
     if (!window.confirm("¿Borrar todos los datos escritos en la calculadora?")) return;
     pendienteGuardar = false;
-    try { localStorage.removeItem(CLAVE); } catch (err) { /* nada */ }
+    try { localStorage.removeItem(CLAVE); localStorage.removeItem(CLAVE + "-sin-leer"); } catch (err) { /* nada */ }
     var p = panelActivo();
     location.href = location.href.split("#")[0] + "#" + p;
     location.reload();
@@ -1255,7 +1351,10 @@
     b.addEventListener("click", function () {
       var ej = EJEMPLOS[b.dataset.ejemplo];
       if (typeof ej === "function") ej();
-      else if (ej) ej.forEach(function (par) { poner(par[0], par[1]); });
+      else if (ej) {
+        ej.forEach(function (par) { poner(par[0], par[1]); });
+        marcarEjemplos(ej.map(function (par) { return par[0]; }), true);
+      }
       $("i-nota").textContent = "Cargué valores de ejemplo. Cámbialos por tus datos.";
     });
   });
@@ -1300,19 +1399,27 @@
   var hash = (location.hash || "").slice(1), restaurado = false;
   if (hash.indexOf("d=") === 0) {
     restaurado = aplicar(decodificar(hash.slice(2)));
-    if (restaurado) $("i-nota").textContent = "Datos cargados desde el enlace.";
-    else $("i-nota").textContent = "No pude leer los datos del enlace.";
+    if (restaurado) $("i-nota").textContent = "Datos cargados desde el enlace. Tu trabajo guardado se conserva hasta que edites.";
+    else $("i-nota").textContent = "No pude leer los datos del enlace. Revisa la versión y los valores de los campos.";
   } else {
     if (hash && $(hash) && $(hash).classList.contains("panel")) abrir(hash);
-    try { restaurado = aplicar(JSON.parse(localStorage.getItem(CLAVE) || "null")); } catch (err) { restaurado = false; }
-    if (restaurado) $("i-nota").textContent = "Se recuperaron los datos de tu última sesión en este navegador.";
+    var habiaDatos = false;
+    try {
+      var previo = localStorage.getItem(CLAVE);
+      habiaDatos = !!previo;
+      restaurado = aplicar(JSON.parse(previo || "null"), true);
+      // Copia de lo que no se pudo leer entero: la próxima edición sobrescribe la sesión.
+      if (previo && (!restaurado || perdidos.length)) try { localStorage.setItem(CLAVE + "-sin-leer", previo); } catch (lleno) { /* sin espacio */ }
+    } catch (err) { restaurado = false; }
+    if (restaurado) $("i-nota").textContent = perdidos.length ? "Se recuperó tu última sesión, menos " + perdidos.length + (perdidos.length === 1 ? " campo que no se pudo leer." : " campos que no se pudieron leer.") : "Se recuperaron los datos de tu última sesión en este navegador.";
+    else if (habiaDatos) $("i-nota").textContent = "No se pudo recuperar la sesión anterior. Verifica sus datos antes de editar.";
     if (restaurado && hash && $(hash) && $(hash).classList.contains("panel")) abrir(hash);
   }
   calcMagnitud(); calcInversa(); calcConv(); calcProbabilidad(); calcTrinchera();
   cargando = false;
   // Lo que usan las fichas (fichas.js) y el arranque (inicio.js).
   window.Calculadora = {
-    num: num, poner: poner, vista: vista, guardar: guardarLuego,
+    num: num, poner: poner, vista: vista, guardar: guardarLuego, hayEjemplo: hayEjemplo, marcarEjemplos: marcarEjemplos,
     // Dato escrito por la persona, no un valor por defecto.
     dado: function (id) { var e = $(id); return !!e && cambiado(e) && String(e.value).trim() !== ""; },
     borrar: function (id) { var e = $(id); if (e) poner(id, porDefecto(e)); },
@@ -1326,6 +1433,8 @@
       return { mag: ultimoMag, alertaMag: $("m-alerta").textContent, trin: ultimaTrin, esc: ultimoEscarpe, tasa: ultimaTasa, rec: ultimaRec, balance: ultimoBalance,
         eventos: ultimosEventos, prob: ultimaProb, probMC: ultimaProbMC, mom: ultimoMom, anio: ANIO };
     },
+    avisoDecimal: avisoDecimal,
+    vinculada: function () { return !!vinculo; },
     fichaInicial: function () { return fichaInicial; },
     enlaceConDatos: hash.indexOf("d=") === 0,
     abrir: function (panel, campo, sinPaso) {

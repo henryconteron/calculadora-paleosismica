@@ -161,6 +161,27 @@ async function revisar(nombre, ancho, alto, movil) {
     return malas;
   })()`);
   orden.forEach((m) => fallos.push(nombre + ": " + m));
+  // Con un error escrito en el modo completo, la ficha enseña ese resultado y no uno simplificado ni un hueco.
+  const conError = await evaluar(`(async () => {
+    const e = (ms) => new Promise((x) => setTimeout(x, ms)), id = (x) => document.getElementById(x);
+    for (const [k, v] of [['t-D-tipo', 'normal'], ['t-E-tipo', 'normal'], ['t-D-1', '20'], ['t-D-2', '2'], ['t-E-1', '10'], ['t-E-2', '1']]) Calculadora.poner(k, v);
+    id('v-inicio').click(); document.querySelector('[data-ficha=marcador]').click(); await e(80);
+    const t = id('vista-ficha').querySelector('.f-res').textContent; document.querySelectorAll('main input[id]').forEach((x) => Calculadora.borrar(x.id));
+    return t;
+  })()`);
+  if (!/2\.0|2 mm|2,0/.test(conError) || !/Rango/.test(conError)) fallos.push(nombre + ": ficha con error de medida: " + conError);
+  // La sesión propia se recupera aunque traiga un campo desconocido; un enlace así se rechaza y no la toca.
+  const recarga = async (hash) => { await pedir("Page.navigate", { url: "about:blank" }, s); await pausa(100); await pedir("Page.navigate", { url: base + hash }, s);
+    for (let i = 0; i < 100 && !(await evaluar("document.readyState === 'complete' && !!window.Calculadora").catch(() => false)); i++) await pausa(100); await pausa(300); };
+  const malo = { v: 2, s: 1, d: { "t-D-1": "12", "campo-que-no-existe": "5" }, p: "tasa" };
+  await pausa(600); // que termine el guardado pendiente
+  await evaluar(`localStorage.setItem('calculadora-paleosismica-v1', ${JSON.stringify(JSON.stringify(malo))})`);
+  await recarga("");
+  if (await evaluar("Calculadora.num('t-D-1')") !== 12) fallos.push(nombre + ": no recupera la sesión propia con un campo desconocido");
+  await recarga("#d=" + Buffer.from(JSON.stringify(Object.assign({}, malo, { d: { "t-D-1": "99", otro: "1" } }))).toString("base64url"));
+  if (await evaluar("Calculadora.dado('t-D-1')")) fallos.push(nombre + ": acepta a medias un enlace dañado");
+  if (!/"12"/.test(await evaluar("localStorage.getItem('calculadora-paleosismica-v1')"))) fallos.push(nombre + ": un enlace dañado pisa la sesión");
+  await evaluar("localStorage.clear()");
   oyentes.splice(oyentes.indexOf(oir), 1);
   await pedir("Target.closeTarget", { targetId });
 }

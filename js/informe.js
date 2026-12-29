@@ -48,7 +48,11 @@
   function reunir() {
     var r = C.resultados(), B = [], sup = [], sinError = [], refs = {}, mags = [], cifras = [];
     function citar() { for (var i = 0; i < arguments.length; i++) refs[arguments[i]] = 1; }
-    function bloque(k, medido, res, avisos) { B.push({ k: k, x: Fichas.datos(k), medido: medido, res: res, avisos: (avisos || []).filter(Boolean) }); }
+    function bloque(k, medido, res, avisos) {
+      var prefijos = { ruptura: ["m"], trinchera: ["k"], escarpe: ["s"], marcador: ["t"], recurrencia: ["r", "b", "e"], probabilidad: ["p"], magnitud: ["i"], plano: ["o"] };
+      var ejemplo = prefijos[k].some(function (p) { return C.hayEjemplo(p + "-"); });
+      B.push({ k: k, x: Fichas.datos(k), medido: medido, res: res, avisos: (avisos || []).filter(Boolean), ejemplo: ejemplo });
+    }
 
     // Ruptura
     var ps = P.PARAMS.filter(function (p) { return dado("m-" + p) && num("m-" + p) > 0; });
@@ -61,7 +65,9 @@
         var s = q.sigmaVisible, sinS = q.sigmaReg === null;
         mags.push({ k: "ruptura", et: (ps.length > 1 ? P.NOMBRES[q.param] : "Ruptura") + ", " + P.REFS[q.ref].corta, M: q.M, a: s ? q.M - s : q.M, b: s ? q.M + s : q.M, punto: !s || sinS });
         return linea("Magnitud", { valor: m2(q.M), u: "", rango: s && !sinS ? m2(q.M - s) + " a " + m2(q.M + s) : "" }, P.REFS[q.ref].corta + (ps.length > 1 ? ", con " + P.NOMBRES[q.param].toLowerCase() : ""), { nota: sinS ? "La fuente no publica su dispersión." : "" });
-      }), [r.alertaMag, !ppal.length ? "Ninguna relación aplica dentro del rango de datos con que se hizo. El modo completo muestra las estimaciones de consulta." : fuera ? (fuera > 1 ? fuera + " relaciones quedaron fuera" : "Una relación quedó fuera") + " por salir de su rango o no ser significativa." : ""]);
+      }), [r.alertaMag, ppal.map(function (q) {
+        return q.avisos.filter(function (a) { return /Error relativo|intervalo de entrada/.test(a); }).join(" ");
+      }).filter(function (a, i, l) { return a && i === l.indexOf(a); }).join(" "), !ppal.length ? "Ninguna relación aplica dentro del rango de datos con que se hizo. El modo completo muestra las estimaciones de consulta." : fuera ? (fuera > 1 ? fuera + " relaciones quedaron fuera" : "Una relación quedó fuera") + " por salir de su rango o no ser significativa." : ""]);
     }
 
     // Desplazamiento en trinchera
@@ -74,9 +80,11 @@
         var q = t.r, mo = MODELO[q.modelo];
         citar("BW06", mo[1], q.fuenteAD === "M22" ? "M22" : "WC94"); if (t.base.ruptura) citar("WC93");
         mags.push({ k: "trinchera", et: "Desplazamiento en un punto", M: q.mediana, a: q.p16, b: q.p84 });
-        sup.push("Para el desplazamiento en trinchera, magnitudes " + (t.base.apriori === "gr" ? "según Gutenberg-Richter" : "igual de probables") + " entre " + t.control.soporte.map(function (z) { return +z.toFixed(2); }).join(" y ") + ".");
+        sup.push("Para el desplazamiento en trinchera, magnitudes " + (t.base.apriori === "gr" ? "según Gutenberg-Richter con b = " + t.base.bGR : "igual de probables") + " entre " + t.control.soporte.map(function (z) { return +z.toFixed(2); }).join(" y ") + ".");
         bloque("trinchera", mt, [linea("Magnitud", mc(q, m2, ""), "Biasi y Weldon (2006), con la variación de " + mo[0])],
-          [q.enBorde ? "El resultado toca el límite de magnitudes supuesto y depende de él." : "", t.control.fuera && t.base.extrapolar ? "Se pidió extrapolar fuera del rango de la relación." : "", "Un solo punto no muestra toda la ruptura: el rango es amplio."]);
+          [t.sd >= 0.3 * t.d ? "La aproximación lineal del error de d puede ser imprecisa." : "",
+            (q.modelo === "moss" && t.tipo !== "R") || (q.modelo === "youngs" && t.tipo !== "N") ? "El modelo de D/AD procede de otro mecanismo. Resultado exploratorio." : "",
+            q.enBorde ? "El resultado toca el límite de magnitudes supuesto y depende de él." : "", t.control.fuera && t.base.extrapolar ? "Se pidió extrapolar fuera del rango de la relación." : "", "Un solo punto no muestra toda la ruptura: el rango es amplio."]);
       } else bloque("trinchera", mt, [], ["No salió un resultado con estos valores. Revisa la sección en el modo completo."]);
     }
 
@@ -90,7 +98,9 @@
       if (buz && !dado("s-buz")) sup.push("Buzamiento de " + num("s-buz") + "° para el escarpe: es el valor inicial, no una medida.");
       sup.push("El movimiento en el escarpe sigue el buzamiento, sin componente de rumbo.");
       if (re.length) cifras.push({ k: "escarpe", et: "Movimiento en el escarpe", v: corto(e.directo ? e.directo.neto : e.mc.neto.mediana), u: "m" });
-      bloque("escarpe", me, re, [e.paralelas > 3 ? "Las superficies a cada lado no son paralelas: la separación cambia según dónde se mida." : ""]);
+      bloque("escarpe", me, re, [C.avisoDecimal("s-perfil", false),
+        e.directo && num("s-buz-s") > 0 ? "Sin perfil, la incertidumbre del buzamiento no se propaga." : "",
+        e.paralelas > 3 ? "Las superficies a cada lado no son paralelas: la separación cambia según dónde se mida." : ""]);
     }
 
     // Rasgo desplazado
@@ -126,11 +136,11 @@
     }
     if (rr.length) {
       cifras.push({ k: "recurrencia", et: "Rompe cada", v: entre(Math.min.apply(null, Ts), Math.max.apply(null, Ts), corto), u: "años" });
-      bloque("recurrencia", mr, rr);
+      bloque("recurrencia", mr, rr, [r.eventos && C.avisoDecimal("e-curva", true)]);
     }
 
     // Probabilidad
-    if (r.prob && dado("p-mu") && dado("p-te")) {
+    if (r.prob && dado("p-mu") && dado("p-te") && !$("p-mc").querySelector(".error")) {
       var p = r.prob, M = r.probMC, pc = function (z) { return C.pct(z).replace(" %", ""); };
       citar("MER02", "E99");
       cifras.push({ k: "probabilidad", et: "Otro sismo en " + corto(p.dt) + " años", v: pc(M ? M.bpt.media : p.bpt), u: "%" });
@@ -246,14 +256,15 @@
       return false;
     }
     // Con la misma dirección y otro «#», el navegador lo toma por un salto interno y el PDF pierde el enlace.
-    var url = C.enlace().replace(/(\?[^#]*)?#/, "?informe#"), hayRango = D.B.some(function (b) { return b.res.some(function (z) { return z.rango; }); });
+    var url = $("n-incluir").checked ? C.enlace().replace(/(\?[^#]*)?#/, "?informe#") : "", hayRango = D.B.some(function (b) { return b.res.some(function (z) { return z.rango; }); });
     h.innerHTML = "<header><p class='inf-sub'>Informe paleosísmico</p><h2 class='inf-tit'>" + esc(falla() || "Falla sin nombre") + "</h2><dl class='inf-datos'>" +
       ficha(D).map(function (z) { return "<div><dt>" + z[0] + "</dt><dd>" + esc(z[1]) + "</dd></div>"; }).join("") + "</dl></header>" +
+      (D.B.some(function (b) { return b.ejemplo; }) ? "<p class='aviso'>Este informe contiene datos de ejemplo. Los resultados que los usan son ilustrativos.</p>" : "") +
       (D.cifras.length ? "<div class='inf-cifras'>" + D.cifras.map(function (z) { return "<div style='--tono:" + Fichas.datos(z.k).tono[0] + "'><span>" + esc(z.et) + "</span><b>" + z.v + (z.u ? "<small> " + z.u + "</small>" : "") + "</b></div>"; }).join("") + "</div>" : "") +
       (D.mags.length > 1 || D.revisar.length ? "<section><h3>" + (D.revisar.length ? "¿Cuadran los datos?" : "Magnitud según cada relación") + "</h3>" + (D.mags.length > 1 ? eje(D.mags) + "<p class='nota'>La barra es ±1σ; el punto hueco no tiene dispersión. No se promedian, porque comparten datos y relaciones.</p>" : "") +
         D.revisar.map(function (z) { return "<p class='" + (z.bien ? "inf-bien" : "aviso") + "'>" + esc(z.t) + "</p>"; }).join("") + "</section>" : "") +
       "<section><h3>Medidas y resultados</h3>" + (hayRango ? "<p class='nota'>Los rangos son de ±1σ o del 68 %.</p>" : "") + D.B.map(function (b) {
-        return "<div class='inf-bloque' style='--tono:" + b.x.tono[0] + "'><h4>" + b.x.nombre + "</h4><dl class='inf-med'>" + b.medido.map(function (z) { return "<div><dt>" + esc(z[0]) + "</dt><dd>" + esc(z[1]) + "</dd></div>"; }).join("") + "</dl>" +
+        return "<div class='inf-bloque' style='--tono:" + b.x.tono[0] + "'><h4>" + b.x.nombre + (b.ejemplo ? " (con datos de ejemplo)" : "") + "</h4><dl class='inf-med'>" + b.medido.map(function (z) { return "<div><dt>" + esc(z[0]) + "</dt><dd>" + esc(z[1]) + "</dd></div>"; }).join("") + "</dl>" +
           b.res.map(function (z) {
             return "<div class='inf-res'><p>" + esc(z.que) + "<small>" + esc(z.como) + (z.nota ? ". " + esc(z.nota) : "") + "</small></p><p class='inf-val'><b>" + potencia(z.valor) + "</b>" + (z.u ? "\u00a0" + z.u : "") + (z.rango ? "<small>" + z.rango + "</small>" : "") + "</p></div>";
           }).join("") + b.avisos.map(function (a) { return "<p class='nota'>" + esc(a) + "</p>"; }).join("") + "</div>";
@@ -262,13 +273,13 @@
       (D.sup.length || D.sinError.length ? "<section><h3>Qué se supuso</h3>" + lista(D.sup.concat(D.sinError.length ? ["Sin error de medida en: " + D.sinError.filter(function (z, i, a) { return a.indexOf(z) === i; }).join(", ") + ". Los rangos no lo incluyen."] : [])) + "</section>" : "") +
       (D.faltan.length ? "<section><h3>Qué falta</h3>" + lista(D.faltan) + "</section>" : "") +
       "<section><h3>Referencias</h3><ul class='referencias'>" + referencias(D).map(function (q) { return "<li>" + esc(q.completa) + (q.doi ? " <a href='" + esc(q.doi) + "' rel='noopener'>" + esc(q.doi.replace("https://", "")) + "</a>" : "") + "</li>"; }).join("") + "</ul></section>" +
-      "<p class='inf-pie'>Estimaciones con incertidumbre, hechas con la calculadora paleosísmica. " + (url.length <= 4000 ? "<a href='" + esc(url) + "'>Abrir este informe con sus datos</a>." : "") + "</p>";
+      "<p class='inf-pie'>Estimaciones con incertidumbre, hechas con la calculadora paleosísmica. " + (url && url.length <= 4000 ? "<a href='" + esc(url) + "'>Abrir este informe con sus datos</a>." : "") + "</p>";
     return true;
   }
   function comoTexto() {
     var D = ultimo, l = [titulo()].concat(ficha(D).map(function (z) { return z[0] + ": " + z[1]; }));
     D.B.forEach(function (b) {
-      l.push("", b.x.nombre.toUpperCase());
+      l.push("", b.x.nombre.toUpperCase() + (b.ejemplo ? " (con datos de ejemplo)" : ""));
       b.medido.forEach(function (z) { l.push(z[0] + ": " + z[1]); });
       b.res.forEach(function (z) { l.push("→ " + z.que + ": " + z.valor + (z.u ? " " + z.u : "") + (z.rango ? " (" + z.rango + ")" : "") + ". " + z.como + "." + (z.nota ? " " + z.nota : "")); });
       b.avisos.forEach(function (a) { l.push(a); });
@@ -293,11 +304,17 @@
   $("hoja").addEventListener("click", function (ev) { if (ev.target.closest("[data-volver]")) C.vista("inicio", "inicio"); });
   $("v-informe").addEventListener("click", function () { abrir(); });
   $("i-imprimir").addEventListener("click", function () { abrir(); });
+  $("n-incluir").addEventListener("change", pintar);
   $("n-pdf").addEventListener("click", function () {
     $("i-nota").textContent = "En el diálogo de impresión elige «Guardar como PDF».";
     window.print();
   });
   $("n-copiar").addEventListener("click", function () { pintar(); C.copiar(comoTexto(), this); });
   $("n-enlace").addEventListener("click", function () { C.copiar(C.enlace(), this); });
-  window.Informe = { abrir: abrir, pintar: pintar, titulo: titulo };
+  // Primer resultado del modo completo para una ficha: lo que ya calcula, con los errores que escribió la persona.
+  function resultado(k) {
+    var b = reunir().B.filter(function (z) { return z.k === k && z.res.length; })[0], z = b && b.res[0];
+    return z ? { medido: b.medido, titulo: z.que, valor: potencia(z.valor), u: z.u, rango: z.rango } : null;
+  }
+  window.Informe = { resultado: resultado, abrir: abrir, pintar: pintar, titulo: titulo };
 })();

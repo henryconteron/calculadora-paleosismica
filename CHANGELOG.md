@@ -2,6 +2,20 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## 2026-12-29
+
+Las ecuaciones no cambian. Con los mismos datos, `calc.js` da los mismos números.
+
+- **Una ficha ya no muestra un cálculo simplificado cuando en el modo completo escribiste errores, edades AP u otra distribución.** Enseña el resultado del modo completo.
+- **El informe usaba un resultado anterior si copiabas o descargabas justo después de cambiar un dato.** Ahora recalcula antes.
+- Las fichas ya no redondean a cuatro cifras un dato que escribiste ni cambian el tipo de medida o de distribución al abrirlas.
+- Se rechazan un error del buzamiento negativo y supuestos no válidos en trinchera, probabilidad y plano.
+- Abrir un enlace ya no reemplaza tu trabajo guardado: pregunta antes de hacerlo. Un enlace con datos que no se pueden leer se rechaza entero.
+- Los datos de ejemplo van marcados en el informe.
+- El PDF solo incluye el enlace con todos los datos si lo pides.
+- El informe avisa si una σ es grande, si la relación viene de otro mecanismo o si `1.234` se leyó como decimal.
+- Las secciones se recorren con las flechas del teclado.
+
 ## 2026-12-25
 
 - Al actualizarse, el navegador ya no puede mezclar archivos de dos versiones. Ningún cálculo cambia.

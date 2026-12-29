@@ -216,6 +216,9 @@ body[data-vista=informe] .menu-informe summary { background: var(--panel); }
 .f-u { font-size: .5em; font-weight: 600; white-space: nowrap; }
 .f-u.grado { font-size: 1em; }
 .f-principal .f-num { font-size: clamp(3.6rem, 8vw, 5.4rem); }
+.f-puesto { margin: 14px 0 0; }
+.f-puesto dt { font-size: 1.05rem; line-height: 1.3; }
+.f-puesto dd { margin: 0 0 14px; font-size: 1.7rem; font-weight: 700; line-height: 1.2; }
 .f-otro > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .f-et { font-size: 1.08rem; font-weight: 700; line-height: 1.2; }
 .f-otro .f-num { font-size: 1.9rem; }
