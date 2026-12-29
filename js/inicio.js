@@ -15,6 +15,8 @@
   document.getElementById("v-inicio").addEventListener("click", function () { C.vista("inicio", "inicio"); });
   document.querySelectorAll("[data-ir]").forEach(function (b) { b.addEventListener("click", function () { C.abrir(b.dataset.ir); }); });
   window.addEventListener("popstate", ruta);
+  // Con la página ya abierta, tocar un enlace solo cambia el ancla. Hay que volver a cargar para leerlo.
+  window.addEventListener("hashchange", function () { if (location.hash.indexOf("#d=") === 0) location.reload(); });
 
   var h = (location.hash || "").slice(1), f = C.fichaInicial();
   if (h.indexOf("ficha-") === 0 || h === "informe") ruta();

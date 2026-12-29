@@ -2,6 +2,10 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## Sin publicar
+
+- Tocar un enlace con la calculadora ya abierta ahora lo aplica. Antes no pasaba nada.
+
 ## 2026-12-29
 
 Las ecuaciones no cambian. Con los mismos datos, `calc.js` da los mismos números.
