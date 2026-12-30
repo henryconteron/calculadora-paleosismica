@@ -2,6 +2,10 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## Sin publicar
+
+- **Leonard (2010) con la longitud de ruptura en superficie vuelve al resumen, con la constante del texto del artículo** (4,66 en inversas y normales; 4,58 en rumbo). Da unos 0,25 más que la versión anterior al 29 de diciembre de 2026. Se decidió con 97 rupturas reales: la constante de la tabla 6 se queda corta 0,24 en fallas inversas y normales.
+
 ## 2026-12-29
 
 - La página abre sin conexión después de la primera visita y se puede instalar en el celular o en el computador.

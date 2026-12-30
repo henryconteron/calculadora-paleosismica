@@ -48,6 +48,11 @@
       corta: "Leonard (2014)",
       completa: "Leonard, M. (2014). Self-consistent earthquake fault-scaling relations: Update and extension to stable continental strike-slip faults. Bulletin of the Seismological Society of America, 104(6), 2953–2965."
     },
+    LA22: {
+      corta: "Lavrentiadis et al. (2022)",
+      completa: "Lavrentiadis, G., Wang, Y., Abrahamson, N. A., Bozorgnia, Y. y Goulet, C. (2022). A seismologically consistent surface rupture length model for unbounded and width-limited events. arXiv:2209.10401.",
+      doi: "https://doi.org/10.48550/arXiv.2209.10401"
+    },
     HB02: {
       corta: "Hanks y Bakun (2002)",
       completa: "Hanks, T. C., y Bakun, W. H. (2002). A bilinear source-scaling model for M–log A observations of continental earthquakes. Bulletin of the Seismological Society of America, 92(5), 1841–1846.",
@@ -232,10 +237,11 @@
   var L10 = {
     RA:  { DS: { a: 1.0, b: 4.00 }, SS: { a: 1.0, b: 3.99 }, SCR: { a: 1.0, b: 4.19 } },
     RLD: { DS: { a: 1.67, b: 4.24 }, SS: { a: 1.67, b: 4.17 }, SCR: { a: 1.67, b: 4.32 } },
-    // En SRL la tabla 6 no coincide con el resto del artículo. El texto (Mw = 1.67·log L + 4.24 = 1.52·log SRL + 4.66 en DS;
+    // En SRL se usa la constante del texto y de la tabla 5, no la impresa en la tabla 6. El texto (Mw = 1.67·log L + 4.24 = 1.52·log SRL + 4.66 en DS;
     // 4.17 y 4.58 en SS), la relación log SRL = 1.1·log RLD − 0.275 y la tabla 5 (log M0 = 2.27·log SRL + 9.25 y + 9.15, SRL en m)
-    // dan la constante bTexto. La errata de 2012 no lo menciona. Se conserva la tabla y se avisa.
-    SRL: { DS: { a: 1.52, b: 4.40, bTexto: 4.66 }, SS: { a: 1.52, b: 4.33, bTexto: 4.58 }, SCR: { a: 1.67, b: 4.32 } }
+    // dan b; la tabla 6 imprime bTabla6, 0.25 menos. En 58 rupturas reales según buzamiento de más de 5 km, el error medio
+    // es de −0.02 ± 0.04 con b y de +0.24 ± 0.04 con bTabla6 (tests/verificar-leonard.js).
+    SRL: { DS: { a: 1.52, b: 4.66, bTabla6: 4.40 }, SS: { a: 1.52, b: 4.58, bTabla6: 4.33 }, SCR: { a: 1.67, b: 4.32 } }
   };
 
   // ===========================================================================
@@ -333,9 +339,7 @@
       corta = true;
       avisos.push("Para SCR, la fuente aplica la relación con la longitud a rupturas de más de 2.5 km.");
     }
-    if (c.bTexto) {
-      avisos.push("La tabla 6 da la constante " + c.b.toFixed(2) + ", pero el texto y la tabla 5 del mismo artículo dan " + c.bTexto.toFixed(2) + ". Con esa constante, Mw = " + (c.a * log10(valor) + c.bTexto).toFixed(2) + ". No entra en el resumen.");
-    }
+    if (c.bTabla6) avisos.push("Se usa la constante del texto y la tabla 5 del artículo (" + c.b.toFixed(2) + "). Su tabla 6 imprime " + c.bTabla6.toFixed(2) + ", que no cuadra con sus propias ecuaciones y daría Mw = " + (c.a * log10(valor) + c.bTabla6).toFixed(2) + ".");
     if (clase === "SCR" && param === "SRL") avisos.push("Para SCR la fuente supone SRL ≈ RLD porque los sismos son someros, y no prefiere esta relación.");
     if (clase === "SCR" && tipo === "SS") avisos.push("Las relaciones SCR de Leonard (2010) salen de sismos de falla según buzamiento; Leonard (2014) señala que no hay datos de rumbo en SCR.");
     return clasificar({
@@ -345,7 +349,7 @@
       ecuacion: "Mw = " + c.a.toFixed(2) + "·log " + param + " + " + c.b.toFixed(2),
       avisos: avisos
     }, valor, sValor, corta || fueraDeRango(rango, valor),
-      !!c.bTexto || clase === "SCR" && (tipo === "SS" || param === "SRL"));
+      clase === "SCR" && (tipo === "SS" || param === "SRL"));
   }
 
   function magnitudHB02(area, sArea) {

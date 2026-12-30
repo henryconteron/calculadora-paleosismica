@@ -4,19 +4,19 @@
 var PREFIJO = "calculadora-paleosismica-sw-";
 // «node tests/version.cjs --poner» escribe estas líneas. No se editan a mano.
 /* lista */
-var HUELLA = "c1f80a34", VERSION = PREFIJO + "5c078beb", ARCHIVOS = [
+var HUELLA = "7d35c86d", VERSION = PREFIJO + "6556eab2", ARCHIVOS = [
   "./",
   "index.html",
   "manifest.webmanifest",
-  "css/estilo.css?v=c1f80a34",
-  "js/app.js?v=c1f80a34",
-  "js/bloque.js?v=c1f80a34",
-  "js/calc.js?v=c1f80a34",
-  "js/fichas.js?v=c1f80a34",
-  "js/graficos.js?v=c1f80a34",
-  "js/informe.js?v=c1f80a34",
-  "js/inicio.js?v=c1f80a34",
-  "js/sinconexion.js?v=c1f80a34",
+  "css/estilo.css?v=7d35c86d",
+  "js/app.js?v=7d35c86d",
+  "js/bloque.js?v=7d35c86d",
+  "js/calc.js?v=7d35c86d",
+  "js/fichas.js?v=7d35c86d",
+  "js/graficos.js?v=7d35c86d",
+  "js/informe.js?v=7d35c86d",
+  "js/inicio.js?v=7d35c86d",
+  "js/sinconexion.js?v=7d35c86d",
   "img/icono-192.png",
   "img/icono-512.png",
   "img/icono-lleno-512.png",

@@ -321,17 +321,17 @@ assert.strictEqual(P.leerEdad("abc"), null); ok++;
   const D = { R: [-3.156, 0.451, 0.149], SZ: [-4.226, 0.552, 0.171], N: [-4.967, 0.693, 0.195], SS: [-4.032, 0.558, 0.227] };
   for (const t in D) { const c = P.TMG17[t].AD; assert.deepStrictEqual([c.a, c.b, c.s], D[t]); ok++; }
   // Leonard (2010), tabla 6
-  const L = { RA: { DS: [1.0, 4.00], SS: [1.0, 3.99], SCR: [1.0, 4.19] }, RLD: { DS: [1.67, 4.24], SS: [1.67, 4.17], SCR: [1.67, 4.32] }, SRL: { DS: [1.52, 4.40], SS: [1.52, 4.33], SCR: [1.67, 4.32] } };
+  const L = { RA: { DS: [1.0, 4.00], SS: [1.0, 3.99], SCR: [1.0, 4.19] }, RLD: { DS: [1.67, 4.24], SS: [1.67, 4.17], SCR: [1.67, 4.32] }, SRL: { DS: [1.52, 4.66], SS: [1.52, 4.58], SCR: [1.67, 4.32] } };
   for (const p in L) for (const c in L[p]) { assert.deepStrictEqual([P.L10[p][c].a, P.L10[p][c].b], L[p][c]); ok++; }
-  // Leonard (2010): la tabla 6 y el resto del artículo no coinciden en SRL. Con log SRL = 1.1·log RLD − 0.275 y la relación
+  // Leonard (2010): en SRL vale la constante del texto, no la de la tabla 6. Con log SRL = 1.1·log RLD − 0.275 y la relación
   // en RLD sale la constante del texto; con la tabla 5 (log M0 = 2.27·log SRL + b, SRL en m, Mw = (log M0 − 9.05)/1.5), también.
   for (const [c, m0] of [["DS", 9.25], ["SS", 9.15]]) {
     const k = P.L10.SRL[c], rld = P.L10.RLD[c];
-    cerca(rld.a * 0.275 / 1.1 + rld.b, k.bTexto, 0.01, "L10 SRL " + c + " desde RLD");
-    cerca((2.27 * 3 + m0 - 9.05) / 1.5, k.bTexto, 0.03, "L10 SRL " + c + " desde M0");
-    assert.ok(k.bTexto - k.b > 0.2); ok++;
+    cerca(rld.a * 0.275 / 1.1 + rld.b, k.b, 0.01, "L10 SRL " + c + " desde RLD");
+    cerca((2.27 * 3 + m0 - 9.05) / 1.5, k.b, 0.03, "L10 SRL " + c + " desde M0");
+    assert.ok(k.b - k.bTabla6 > 0.2); ok++;
     const m = P.magnitudL10("SRL", c, 30, 0, c === "SS" ? "SS" : "R");
-    assert.ok(!m.principal && m.estado === "Uso condicionado" && m.avisos.some(a => a.includes(k.bTexto.toFixed(2)) && a.includes((1.52 * Math.log10(30) + k.bTexto).toFixed(2)))); ok++;
+    assert.ok(m.principal && m.avisos.some(a => a.includes(k.bTabla6.toFixed(2)) && a.includes((1.52 * Math.log10(30) + k.bTabla6).toFixed(2)))); ok++;
   }
   assert.ok(P.magnitudL10("RLD", "DS", 30).principal && !P.magnitudL10("RLD", "DS", 600).principal && !P.magnitudL10("RLD", "SCR", 2).principal && P.magnitudL10("RLD", "SCR", 3).principal); ok++;
   // Coeficientes contra OpenQuake 3 (hazardlib/scalerel): log A y log L o W en función de M, y M en función de log A

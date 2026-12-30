@@ -36,7 +36,7 @@ Los números de ejemplo de las fichas no entran al informe: solo lo que tú escr
 
 - **Wells y Coppersmith (1994)**, tablas 2A y 2B: SRL, RLD, RW, RA, MD y AD para rumbo, inversa, normal y todos los tipos. Las relaciones de desplazamiento para fallas inversas no son significativas al 95 % según la propia fuente; la calculadora lo advierte.
 - **Thingbaijam, Mai y Goda (2017)**: RLD, RW, RA y AD para fallas inversas, normales, de rumbo y de subducción (regresión ortogonal general, invertible).
-- **Leonard (2010)**, tabla 6: área, longitud en el subsuelo y longitud superficial para fallas según buzamiento (DS), de rumbo (SS) y regiones continentales estables (SCR). La tabla no reporta σ. Las relaciones SCR salen de fallas según buzamiento; si se eligen con rumbo, la calculadora avisa (Leonard, 2014).
+- **Leonard (2010)**, tabla 6: área, longitud en el subsuelo y longitud superficial para fallas según buzamiento (DS), de rumbo (SS) y regiones continentales estables (SCR). La tabla no reporta σ. En longitud superficial se usan las constantes del texto y la tabla 5 (4.66 y 4.58), no las impresas en la tabla 6. Las relaciones SCR salen de fallas según buzamiento; si se eligen con rumbo, la calculadora avisa (Leonard, 2014).
 - **Hanks y Bakun (2002)**: modelo bilineal M–log A para sismos continentales de rumbo (cambio de pendiente en A = 537 km²).
 - **Hanks y Kanamori (1979)**, en la forma estándar IASPEI: Mw = (2/3)(log10 M0 − 9.1), con M0 en N·m.
 - **Incertidumbre**: propagación de primer orden, σ_total = √(σ_regresión² + σ_entrada²), y Monte Carlo con semilla reproducible (Zechar y Frankel, 2009).
@@ -53,7 +53,7 @@ Las referencias bibliográficas están en Metodología.
 | WC94 | [Tablas 2A y 2B](https://doi.org/10.1785/BSSA0840040974) | Ajustes distintos en ambas direcciones. Para RW falta confirmar los límites de X. |
 | TMG17 | [Tablas 1 y 2](https://research-information.bris.ac.uk/files/148850349/BSSA_D_17_00017_R1_2.pdf#page=68) | log X en función de Mw. Se admite inversión de la recta. El área se deriva de longitud y ancho. |
 | HB02 | [Modelo bilineal](https://doi.org/10.1785/0120010148) | M en función de log A. Solo se dispone del error de intercepto. |
-| L10 | [Tablas 5 y 6](https://doi.org/10.1785/0120090189) | Cotejadas con el artículo. En SRL, la tabla 6 (4,40 y 4,33) no coincide con el texto ni con la tabla 5 (4,66 y 4,58): se muestra la tabla, se avisa y no entra en el resumen. |
+| L10 | [Tablas 5 y 6](https://doi.org/10.1785/0120090189) | Cotejadas con el artículo. En SRL, la tabla 6 (4,40 y 4,33) no coincide con el texto ni con la tabla 5 (4,66 y 4,58): se usa la del texto, que además ajusta mejor a 58 rupturas reales según buzamiento (`node tests/verificar-leonard.js`, con internet). |
 | Youngs 2003 | [Apéndice de distribuciones](https://www.resolutionmineeis.us/sites/default/files/references/youngs-et-al-2003.pdf#page=26) | Gamma para D/AD en normales. Los parámetros logísticos de WC93 se cotejaron en esta fuente secundaria para esa relación. |
 | Moss 2022 | [Capítulo 4, revisión 2024](https://static1.squarespace.com/static/54628adae4b0f587f5d3e03f/t/65a8514a8ea1dd1a28228bdd/1705529682389/GIRS-2022-05_REV%2B1.17.2024.pdf) | Tabla 4.4, AD vertical dado M, rupturas completas. Forma y escala gamma según los momentos de la ec. 4.4. |
 | UCERF3 | [Figura 13](https://pubs.usgs.gov/of/2013/1165/pdf/ofr2013-1165.pdf#page=51) | Perfil medio de raíz de seno. La aplicación al sitio puntual es una hipótesis. |

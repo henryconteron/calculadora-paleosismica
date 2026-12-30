@@ -1075,7 +1075,7 @@
     ["SRL", "RLD", "RA"].forEach(function (p) {
       ["DS", "SS", "SCR"].forEach(function (c) { var k = P.L10[p][c]; f3.push([p, c, k.a.toFixed(2), k.b.toFixed(2)]); });
     });
-    $("met-l10").innerHTML = "<caption>Leonard (2010), tabla 6. Mw = a·log X + b. Las constantes de SRL en DS y SS no coinciden con el texto del artículo: ver abajo.</caption>" + tabla(["X", "Clase", "a", "b"], f3);
+    $("met-l10").innerHTML = "<caption>Leonard (2010), tabla 6. Mw = a·log X + b. En SRL, las constantes de DS y SS son las del texto y la tabla 5: ver abajo.</caption>" + tabla(["X", "Clase", "a", "b"], f3);
     var refs = Object.keys(P.REFS).map(function (k) { return P.REFS[k]; });
     refs.push({ completa: "IASPEI (2013). Summary of Magnitude Working Group recommendations on standard procedures for determining earthquake magnitudes from digital data." });
     refs.push({ completa: "Press, W. H., Teukolsky, S. A., Vetterling, W. T., y Flannery, B. P. (2007). Numerical Recipes: The Art of Scientific Computing (3.ª ed.). Cambridge University Press." });

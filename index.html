@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23ff9f6b'/%3E%3Cpath d='M3 19 10 15l4 3 6-7 4 3 5-5' fill='none' stroke='%231c1a3a' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="preload" href="vendor/letras/fredoka.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/estilo.css?v=c1f80a34">
+  <link rel="stylesheet" href="css/estilo.css?v=7d35c86d">
 </head>
 <body data-vista="inicio">
   <header class="cabecera">
@@ -589,7 +589,7 @@
         <p class="ecuacion">\[ M_w = a \log_{10} X + b \]</p>
         <p>La tabla 6 del artículo no reporta desviación estándar, así que aquí la incertidumbre solo refleja la de tu medición. Según su tabla 5, para rumbo la relación con la longitud en el subsuelo vale entre 3.4 y 45 km (con SRL, entre 3.4 y 65 km), y para fallas según buzamiento, para rupturas de 5 a 500 km. En SCR, para más de 2.5 km. Las relaciones SCR provienen de sismos de falla según buzamiento; Leonard (2014) señala que no hay datos de rumbo en SCR, así que la calculadora lo avisa si eliges rumbo con SCR.</p>
         <div class="tabla"><table id="met-l10"></table></div>
-        <p><b>Una constante que no cuadra.</b> En la longitud de ruptura en superficie, la tabla 6 da \(b\) = 4.40 (DS) y 4.33 (SS). El texto del mismo artículo da 4.66 y 4.58, que es lo que sale de sustituir su relación \(\log SRL = 1.1\log RLD - 0.275\) en \(M_w = 1.67\log RLD + 4.24\) (o 4.17), y también lo que sale de su tabla 5. La diferencia es de unos 0.25 en magnitud. La fe de erratas (Leonard, 2012) corrige las ecuaciones 9, 10 y 13 y dice que los resultados no cambian; no menciona esta tabla. La calculadora muestra el valor de la tabla 6, dice cuánto daría con la otra constante y no lo usa en el resumen.</p>
+        <p><b>Una constante corregida.</b> En la longitud de ruptura en superficie, la tabla 6 imprime \(b\) = 4.40 (DS) y 4.33 (SS). El texto del mismo artículo da 4.66 y 4.58, que es lo que sale de sustituir su relación \(\log SRL = 1.1\log RLD - 0.275\) en \(M_w = 1.67\log RLD + 4.24\) (o 4.17), y también de su tabla 5. La fe de erratas (Leonard, 2012) no menciona esta tabla. Para decidir se compararon las dos con rupturas reales del catálogo de Lavrentiadis et al. (2022): en 58 rupturas según buzamiento de más de 5 km, la magnitud observada menos la calculada da −0.02 ± 0.04 con 4.66 y +0.24 ± 0.04 con 4.40. En 39 de rumbo de 3.4 a 65 km da −0.11 con 4.58 y +0.14 con 4.33; ahí los datos no deciden y Wells y Coppersmith (1994) da −0.16. Se usan las constantes del texto.</p>
 
         <p><b>Hanks y Bakun (2002).</b> Modelo bilineal de magnitud contra área para grandes sismos continentales de rumbo:</p>
         <p class="ecuacion">\[ M = \begin{cases} \log_{10} A + 3.98 &amp; A \le 537\ \text{km}^2 \\ \tfrac{4}{3}\log_{10} A + 3.07 &amp; A &gt; 537\ \text{km}^2 \end{cases} \]</p>
@@ -684,14 +684,14 @@
 
   <script src="vendor/katex/katex.min.js" defer=""></script>
   <script src="vendor/katex/auto-render.min.js" defer=""></script>
-  <script src="js/calc.js?v=c1f80a34" defer=""></script>
-  <script src="js/graficos.js?v=c1f80a34" defer=""></script>
-  <script src="js/bloque.js?v=c1f80a34" defer=""></script>
-  <script src="js/app.js?v=c1f80a34" defer=""></script>
-  <script src="js/fichas.js?v=c1f80a34" defer=""></script>
-  <script src="js/informe.js?v=c1f80a34" defer=""></script>
-  <script src="js/inicio.js?v=c1f80a34" defer=""></script>
-  <script src="js/sinconexion.js?v=c1f80a34"></script>
+  <script src="js/calc.js?v=7d35c86d" defer=""></script>
+  <script src="js/graficos.js?v=7d35c86d" defer=""></script>
+  <script src="js/bloque.js?v=7d35c86d" defer=""></script>
+  <script src="js/app.js?v=7d35c86d" defer=""></script>
+  <script src="js/fichas.js?v=7d35c86d" defer=""></script>
+  <script src="js/informe.js?v=7d35c86d" defer=""></script>
+  <script src="js/inicio.js?v=7d35c86d" defer=""></script>
+  <script src="js/sinconexion.js?v=7d35c86d"></script>
 
 
 </body></html>

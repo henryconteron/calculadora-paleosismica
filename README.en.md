@@ -26,7 +26,7 @@ Page: https://henryconteron.github.io/calculadora-paleosismica/
 
 - Wells and Coppersmith (1994), tables 2A and 2B. Displacement relations for reverse faults are not significant at 95 % according to the source, and the page says so.
 - Thingbaijam, Mai and Goda (2017), including subduction interface.
-- Leonard (2010), table 6. For surface rupture length, table 6 (4.40 and 4.33) disagrees with the text and table 5 (4.66 and 4.58). The page shows the table 6 value with a warning and leaves it out of the summary.
+- Leonard (2010), table 6. For surface rupture length, table 6 (4.40 and 4.33) disagrees with the text and table 5 (4.66 and 4.58). The page uses 4.66 and 4.58. They follow from the paper's own equations, and for 58 real dip-slip ruptures they leave a mean error of −0.02 ± 0.04, against +0.24 ± 0.04 with table 6.
 - Hanks and Bakun (2002) for continental strike-slip earthquakes.
 - Moment magnitude in the IASPEI form, Mw = (2/3)(log10 M0 − 9.1), M0 in N·m.
 - Trench displacements: Youngs et al. (2003), Moss et al. (2022) and the UCERF3 profile for the variation of slip along the rupture; Wells and Coppersmith (1993) for the probability of surface rupture.
